@@ -23,7 +23,7 @@ class PesananPembelianResource extends JsonResource
             'keterangan' => $this->keterangan,
             'tanggal_pesan' => $this->tanggal_pesan?->format('Y-m-d'),
             'tanggal_estimasi' => $this->tanggal_estimasi?->format('Y-m-d'),
-            'items' => $this->items->map(fn($it) => [
+            'items' => $this->items->map(fn ($it) => [
                 'id' => $it->id,
                 'sku' => $it->sku,
                 'nama_barang' => $it->nama_barang,

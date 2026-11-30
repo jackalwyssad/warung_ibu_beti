@@ -63,7 +63,7 @@ class BotWhatsAppController extends Controller
         $query = PesananWa::with('items');
         if (in_array(strtolower($nomor), ['latest', 'terbaru', 'terakhir', 'acc', 'ya'])) {
             $pesanan = $query->where('status', 'pending')->latest('id')->first();
-            if (!$pesanan) {
+            if (! $pesanan) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Tidak ada pesanan pending yang menunggu konfirmasi saat ini.',
@@ -150,7 +150,7 @@ class BotWhatsAppController extends Controller
         $query = PesananWa::query();
         if (in_array(strtolower($nomor), ['latest', 'terbaru', 'terakhir', 'tolak', 'batal'])) {
             $pesanan = $query->where('status', 'pending')->latest('id')->first();
-            if (!$pesanan) {
+            if (! $pesanan) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Tidak ada pesanan pending yang dapat ditolak saat ini.',

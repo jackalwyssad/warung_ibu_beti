@@ -50,7 +50,7 @@ class KonfirmasiPesananAction
             $po->save();
 
             // Siapkan item list untuk event
-            $itemsPayload = $po->items->map(fn($it) => [
+            $itemsPayload = $po->items->map(fn ($it) => [
                 'sku' => $it->sku,
                 'nama_barang' => $it->nama_barang,
                 'jumlah_pesan' => $it->jumlah_pesan,

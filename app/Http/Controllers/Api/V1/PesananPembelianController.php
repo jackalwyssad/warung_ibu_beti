@@ -38,7 +38,7 @@ class PesananPembelianController extends Controller
         $data = $request->validated();
 
         $pesanan = DB::transaction(function () use ($data) {
-            $nomorPo = 'PO-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+            $nomorPo = 'PO-'.date('Ymd').'-'.strtoupper(Str::random(5));
 
             $totalNilai = 0;
             foreach ($data['items'] as $item) {
@@ -79,6 +79,7 @@ class PesananPembelianController extends Controller
     public function show(int $id): PesananPembelianResource
     {
         $po = PesananPembelian::with(['supplier', 'items', 'penerimaan'])->findOrFail($id);
+
         return new PesananPembelianResource($po);
     }
 
@@ -86,6 +87,7 @@ class PesananPembelianController extends Controller
     {
         try {
             $po = $action->execute($id);
+
             return (new PesananPembelianResource($po))->response()->setStatusCode(200);
         } catch (KreditSupplierTerlampaui $e) {
             return response()->json([

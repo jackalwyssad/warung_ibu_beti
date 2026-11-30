@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ItemPesananPembelian;
-use App\Models\OutboxKirim;
 use App\Models\PesananPembelian;
 use App\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,6 +14,8 @@ class PesananPembelianApiTest extends TestCase
 
     public function test_dapat_membuat_draft_purchase_order(): void
     {
+        $this->actingAsAdmin();
+
         $supplier = Supplier::create([
             'kode_supplier' => 'SUP-002',
             'nama' => 'CV Makmur Sejahtera',
@@ -51,6 +52,8 @@ class PesananPembelianApiTest extends TestCase
 
     public function test_konfirmasi_po_menulis_ke_outbox_pattern(): void
     {
+        $this->actingAsAdmin();
+
         $supplier = Supplier::create([
             'kode_supplier' => 'SUP-003',
             'nama' => 'PT Beras Bandung',
@@ -92,6 +95,8 @@ class PesananPembelianApiTest extends TestCase
 
     public function test_menolak_konfirmasi_jika_limit_kredit_terlampaui(): void
     {
+        $this->actingAsAdmin();
+
         $supplier = Supplier::create([
             'kode_supplier' => 'SUP-LIMIT',
             'nama' => 'PT Distributor Terbatas',

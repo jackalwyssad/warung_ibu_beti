@@ -22,13 +22,13 @@ class BayarHutangSupplierAction
             }
 
             if ($jumlahBayar <= 0) {
-                throw new PesananTidakValidException("Nominal pembayaran harus lebih dari 0!");
+                throw new PesananTidakValidException('Nominal pembayaran harus lebih dari 0!');
             }
 
             if ($jumlahBayar > $hutang->sisa_hutang) {
                 throw new PesananTidakValidException(
-                    "Nominal pembayaran (Rp" . number_format($jumlahBayar, 0, ',', '.') .
-                    ") melebihi sisa hutang (Rp" . number_format($hutang->sisa_hutang, 0, ',', '.') . ")!"
+                    'Nominal pembayaran (Rp'.number_format($jumlahBayar, 0, ',', '.').
+                    ') melebihi sisa hutang (Rp'.number_format($hutang->sisa_hutang, 0, ',', '.').')!'
                 );
             }
 

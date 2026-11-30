@@ -4,11 +4,13 @@ namespace App\Console\Commands;
 
 use App\Messaging\BrokerPengadaan;
 use Illuminate\Console\Command;
+use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PhpAmqpLib\Message\AMQPMessage;
 
 class KonsumenBukuHutang extends Command
 {
     protected $signature = 'pengadaan:konsumen-hutang {--timeout=10 : Batas waktu tunggu pesan (detik)}';
+
     protected $description = 'Consumer antrean keuangan.buku-hutang: mencatat hutang dagang supplier dan pelunasan kas';
 
     public function handle(): int
@@ -24,16 +26,16 @@ class KonsumenBukuHutang extends Command
             $type = $msg->get('type');
             $routingKey = $msg->getRoutingKey();
 
-            $this->info("==================================================");
+            $this->info('==================================================');
             $this->info("[KEUANGAN BUKU HUTANG] Menerima event: {$type} (Key: {$routingKey})");
 
             if ($type === 'PesananPembelianDikonfirmasi') {
                 $this->line("  Komitmen PO: {$data['nomor_po']} ({$data['nama_supplier']})");
-                $this->line("  Metode Bayar: {$data['metode_bayar']} | Nilai: Rp" . number_format($data['total_nilai'], 0, ',', '.'));
+                $this->line("  Metode Bayar: {$data['metode_bayar']} | Nilai: Rp".number_format($data['total_nilai'], 0, ',', '.'));
             } elseif ($type === 'PembayaranHutangDicatat') {
                 $this->line("  Pelunasan Faktur: {$data['nomor_faktur']} ({$data['nama_supplier']})");
-                $this->line("  Jumlah Dibayar: Rp" . number_format($data['jumlah_bayar'], 0, ',', '.'));
-                $this->line("  Sisa Hutang: Rp" . number_format($data['sisa_hutang'], 0, ',', '.') . " [{$data['status_hutang']}]");
+                $this->line('  Jumlah Dibayar: Rp'.number_format($data['jumlah_bayar'], 0, ',', '.'));
+                $this->line('  Sisa Hutang: Rp'.number_format($data['sisa_hutang'], 0, ',', '.')." [{$data['status_hutang']}]");
             }
 
             $msg->ack();
@@ -47,7 +49,7 @@ class KonsumenBukuHutang extends Command
         while ($channel->is_consuming() && (time() - $mulai) < $timeout) {
             try {
                 $channel->wait(null, false, 1);
-            } catch (\PhpAmqpLib\Exception\AMQPTimeoutException) {
+            } catch (AMQPTimeoutException) {
                 // Timeout per detik biasa
             }
         }
@@ -56,6 +58,7 @@ class KonsumenBukuHutang extends Command
         $koneksi->close();
 
         $this->info('Consumer Buku Hutang selesai.');
+
         return Command::SUCCESS;
     }
 }

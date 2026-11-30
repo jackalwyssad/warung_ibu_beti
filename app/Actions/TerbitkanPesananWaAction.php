@@ -24,7 +24,7 @@ class TerbitkanPesananWaAction
     public function execute(array $data): PesananWa
     {
         return DB::transaction(function () use ($data) {
-            $nomorPesanan = 'WA-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+            $nomorPesanan = 'WA-'.date('Ymd').'-'.strtoupper(Str::random(5));
             $totalNilai = 0;
             $itemsPayload = [];
 

@@ -10,6 +10,7 @@ use Throwable;
 class KirimOutboxPengadaan extends Command
 {
     protected $signature = 'pengadaan:kirim-outbox {--limit=50 : Jumlah event maksimal per batch}';
+
     protected $description = 'Kirim seluruh event tertunda di tabel outbox_kirim ke RabbitMQ (Outbox Pattern)';
 
     public function handle(PenerbitPesanan $penerbit): int
@@ -22,6 +23,7 @@ class KirimOutboxPengadaan extends Command
 
         if ($events->isEmpty()) {
             $this->info('Tidak ada pesan outbox yang berstatus pending.');
+
             return Command::SUCCESS;
         }
 
@@ -58,6 +60,7 @@ class KirimOutboxPengadaan extends Command
         }
 
         $this->info("Selesai diproses: Sukses: {$sukses}, Gagal: {$gagal}");
+
         return $gagal === 0 ? Command::SUCCESS : Command::FAILURE;
     }
 }

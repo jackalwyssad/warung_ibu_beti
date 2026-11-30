@@ -15,7 +15,7 @@ class HealthController extends Controller
         try {
             DB::connection()->getPdo();
         } catch (\Throwable $e) {
-            $dbStatus = 'DOWN: ' . $e->getMessage();
+            $dbStatus = 'DOWN: '.$e->getMessage();
         }
 
         $rabbitStatus = 'OK';
@@ -23,7 +23,7 @@ class HealthController extends Controller
             $koneksi = BrokerPengadaan::koneksi();
             $koneksi->close();
         } catch (\Throwable $e) {
-            $rabbitStatus = 'DOWN: ' . $e->getMessage();
+            $rabbitStatus = 'DOWN: '.$e->getMessage();
         }
 
         $isHealthy = ($dbStatus === 'OK' && $rabbitStatus === 'OK');

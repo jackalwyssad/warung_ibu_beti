@@ -6,7 +6,6 @@ use App\Actions\BayarHutangSupplierAction;
 use App\Actions\KonfirmasiPesananAction;
 use App\Actions\TerimaBarangAction;
 use App\Exceptions\KreditSupplierTerlampaui;
-use App\Messaging\BrokerPengadaan;
 use App\Models\HutangDagang;
 use App\Models\ItemPesananPembelian;
 use App\Models\OutboxKirim;
@@ -15,21 +14,21 @@ use App\Models\Supplier;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class UjiSkenarioPengadaan extends Command
 {
     protected $signature = 'pengadaan:uji-skenario';
+
     protected $description = 'Menjalankan pengujian skenario lengkap integrasi Pengadaan & Purchase Order (REST API, Outbox Pattern, RabbitMQ)';
 
     public function handle(): int
     {
-        $this->info("==========================================================================");
-        $this->info("   UJI SKENARIO LENGKAP PENGADAAN & PURCHASE ORDER - WARUNG IBU BETI     ");
-        $this->info("==========================================================================");
+        $this->info('==========================================================================');
+        $this->info('   UJI SKENARIO LENGKAP PENGADAAN & PURCHASE ORDER - WARUNG IBU BETI     ');
+        $this->info('==========================================================================');
 
         // Bersihkan data uji sebelumnya
-        $this->warn("1. Membersihkan data pengujian lama...");
+        $this->warn('1. Membersihkan data pengujian lama...');
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         OutboxKirim::truncate();
         HutangDagang::truncate();
@@ -48,12 +47,12 @@ class UjiSkenarioPengadaan extends Command
             'total_hutang' => 0,
             'limit_kredit' => 15000000, // Limit Rp15.000.000
         ]);
-        $this->line("  [OK] Supplier dibuat: {$supMinyak->nama} (Limit: Rp" . number_format($supMinyak->limit_kredit, 0, ',', '.') . ")");
+        $this->line("  [OK] Supplier dibuat: {$supMinyak->nama} (Limit: Rp".number_format($supMinyak->limit_kredit, 0, ',', '.').')');
 
         // Skenario 2: Pembuatan Purchase Order (PO)
         $this->info("\n[Skenario 2] Membuat Draft Purchase Order untuk Pasokan Beras & Minyak Goreng...");
         $po = PesananPembelian::create([
-            'nomor_po' => 'PO-' . date('Ymd') . '-001',
+            'nomor_po' => 'PO-'.date('Ymd').'-001',
             'supplier_id' => $supMinyak->id,
             'status' => 'draft',
             'total_nilai' => 8500000,
@@ -82,7 +81,7 @@ class UjiSkenarioPengadaan extends Command
             'harga_satuan' => 40000,
             'subtotal' => 5000000,
         ]);
-        $this->line("  [OK] PO Dibuat: {$po->nomor_po} senilai Rp" . number_format($po->total_nilai, 0, ',', '.'));
+        $this->line("  [OK] PO Dibuat: {$po->nomor_po} senilai Rp".number_format($po->total_nilai, 0, ',', '.'));
 
         // Skenario 3: Konfirmasi PO & Outbox Pattern
         $this->info("\n[Skenario 3] Konfirmasi Pesanan & Menulis Domain Event ke Outbox...");
@@ -123,7 +122,7 @@ class UjiSkenarioPengadaan extends Command
         $this->line("  [OK] Penerimaan dicatat: {$penerimaan->nomor_penerimaan} (Status: {$penerimaan->status})");
 
         $hutang = HutangDagang::where('pesanan_pembelian_id', $po->id)->first();
-        $this->line("  [OK] Hutang Dagang Terbit: {$hutang->nomor_faktur} senilai Rp" . number_format($hutang->jumlah_hutang, 0, ',', '.'));
+        $this->line("  [OK] Hutang Dagang Terbit: {$hutang->nomor_faktur} senilai Rp".number_format($hutang->jumlah_hutang, 0, ',', '.'));
 
         // Kirim outbox event penerimaan
         Artisan::call('pengadaan:kirim-outbox');
@@ -132,13 +131,13 @@ class UjiSkenarioPengadaan extends Command
         $this->info("\n[Skenario 7] Pembayaran Sebagian Hutang Dagang (Cicilan Pertama)...");
         $bayarAction = app(BayarHutangSupplierAction::class);
         $hutang = $bayarAction->execute($hutang->id, 5000000); // Bayar Rp5.000.000
-        $this->line("  [OK] Pembayaran berhasil dicatat. Sisa hutang faktur {$hutang->nomor_faktur}: Rp" . number_format($hutang->sisa_hutang, 0, ',', '.'));
-        $this->line("  [OK] Total hutang supplier saat ini: Rp" . number_format($supMinyak->fresh()->total_hutang, 0, ',', '.'));
+        $this->line("  [OK] Pembayaran berhasil dicatat. Sisa hutang faktur {$hutang->nomor_faktur}: Rp".number_format($hutang->sisa_hutang, 0, ',', '.'));
+        $this->line('  [OK] Total hutang supplier saat ini: Rp'.number_format($supMinyak->fresh()->total_hutang, 0, ',', '.'));
 
         // Skenario 8: Uji Proteksi Limit Kredit Terlampaui
         $this->info("\n[Skenario 8] Pengujian Proteksi Kredit Limit Supplier (Simulasi Pesanan Melampaui Batas)...");
         $poJumbo = PesananPembelian::create([
-            'nomor_po' => 'PO-' . date('Ymd') . '-JUMBO',
+            'nomor_po' => 'PO-'.date('Ymd').'-JUMBO',
             'supplier_id' => $supMinyak->id,
             'status' => 'draft',
             'total_nilai' => 20000000, // Rp20.000.000 -> akan melampaui limit Rp15.000.000
@@ -158,15 +157,15 @@ class UjiSkenarioPengadaan extends Command
 
         try {
             $konfirmasiAction->execute($poJumbo->id);
-            $this->error("  [FAIL] Sistem seharusnya menolak PO jumbo karena melebihi kredit!");
+            $this->error('  [FAIL] Sistem seharusnya menolak PO jumbo karena melebihi kredit!');
         } catch (KreditSupplierTerlampaui $e) {
-            $this->info("  [PASSED] KreditSupplierTerlampaui tertangkap dengan benar!");
-            $this->line("  Pesan Galat RFC 9457: " . $e->getMessage());
+            $this->info('  [PASSED] KreditSupplierTerlampaui tertangkap dengan benar!');
+            $this->line('  Pesan Galat RFC 9457: '.$e->getMessage());
         }
 
         $this->info("\n==========================================================================");
-        $this->info("   SELURUH SKENARIO UJI INTEGRASI PENGADAAN BERHASIL 100% TERPENUHI!     ");
-        $this->info("==========================================================================");
+        $this->info('   SELURUH SKENARIO UJI INTEGRASI PENGADAAN BERHASIL 100% TERPENUHI!     ');
+        $this->info('==========================================================================');
 
         return Command::SUCCESS;
     }

@@ -20,7 +20,9 @@ console.log(` 🔗 Terhubung ke Backend API: ${API_BASE_URL}`);
 console.log('============================================================\n');
 
 async function connectToWhatsApp() {
-    const authFolder = path.join(__dirname, 'auth_info_baileys');
+    const sessionName = process.env.SESSION_NAME || 'auth_info_baileys';
+    const authFolder = path.join(__dirname, sessionName);
+    console.log(` 📁 Profil Sesi Login: ${sessionName}`);
     const { state, saveCreds } = await useMultiFileAuthState(authFolder);
     const { version } = await fetchLatestBaileysVersion();
 

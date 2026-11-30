@@ -14,6 +14,8 @@ class PenerimaanBarangApiTest extends TestCase
 
     public function test_dapat_mencatat_penerimaan_barang_dan_menerbitkan_hutang(): void
     {
+        $this->actingAsAdmin();
+
         $supplier = Supplier::create([
             'kode_supplier' => 'SUP-RCV',
             'nama' => 'Supplier Logistik',

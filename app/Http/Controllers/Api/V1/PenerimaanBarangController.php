@@ -29,6 +29,7 @@ class PenerimaanBarangController extends Controller
     {
         try {
             $penerimaan = $action->execute($pesananId, $request->validated());
+
             return (new PenerimaanBarangResource($penerimaan))->response()->setStatusCode(201);
         } catch (PesananTidakValidException $e) {
             return response()->json([

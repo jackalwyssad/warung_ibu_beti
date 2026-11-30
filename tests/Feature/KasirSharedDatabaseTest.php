@@ -12,6 +12,8 @@ class KasirSharedDatabaseTest extends TestCase
 
     public function test_transaksi_kasir_langsung_memotong_stok_di_shared_database(): void
     {
+        $this->actingAsKasir();
+
         $barang = Barang::create([
             'sku' => 'BRS-01',
             'nama_barang' => 'Beras 5kg',
@@ -42,6 +44,8 @@ class KasirSharedDatabaseTest extends TestCase
 
     public function test_menolak_transaksi_kasir_jika_stok_kurang(): void
     {
+        $this->actingAsKasir();
+
         Barang::create([
             'sku' => 'MYK-01',
             'nama_barang' => 'Minyak 1L',

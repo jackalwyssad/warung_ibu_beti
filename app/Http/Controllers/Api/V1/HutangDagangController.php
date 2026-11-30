@@ -33,6 +33,7 @@ class HutangDagangController extends Controller
     {
         try {
             $hutang = $action->execute($id, (int) $request->validated()['jumlah_bayar']);
+
             return (new HutangDagangResource($hutang))->response()->setStatusCode(200);
         } catch (PesananTidakValidException $e) {
             return response()->json([

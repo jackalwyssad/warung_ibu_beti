@@ -7,11 +7,13 @@ use App\Models\Barang;
 use App\Models\PesananWa;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PhpAmqpLib\Message\AMQPMessage;
 
 class KonsumenPesananWhatsApp extends Command
 {
     protected $signature = 'wa:proses-pesanan {--timeout=10 : Batas waktu tunggu pesan (detik)}';
+
     protected $description = 'Consumer antrean wa.pesanan-antrean: memproses pesanan online WhatsApp secara asinkron (reservasi stok & konfirmasi)';
 
     public function handle(): int
@@ -27,13 +29,14 @@ class KonsumenPesananWhatsApp extends Command
             $type = $msg->get('type');
             $routingKey = $msg->getRoutingKey();
 
-            $this->info("--------------------------------------------------");
+            $this->info('--------------------------------------------------');
             $this->info("[BOT WHATSAPP WORKER] Menerima event: {$type} (Key: {$routingKey})");
 
             $pesananWa = PesananWa::find($data['pesanan_wa_id']);
-            if (!$pesananWa) {
+            if (! $pesananWa) {
                 $this->error("Pesanan WA ID {$data['pesanan_wa_id']} tidak ditemukan.");
                 $msg->ack();
+
                 return;
             }
 
@@ -42,7 +45,7 @@ class KonsumenPesananWhatsApp extends Command
                 $stokCukup = true;
                 foreach ($data['items'] as $it) {
                     $barang = Barang::where('sku', $it['sku'])->lockForUpdate()->first();
-                    if (!$barang || $barang->stok < $it['qty']) {
+                    if (! $barang || $barang->stok < $it['qty']) {
                         $stokCukup = false;
                         break;
                     }
@@ -73,7 +76,7 @@ class KonsumenPesananWhatsApp extends Command
         while ($channel->is_consuming() && (time() - $mulai) < $timeout) {
             try {
                 $channel->wait(null, false, 1);
-            } catch (\PhpAmqpLib\Exception\AMQPTimeoutException) {
+            } catch (AMQPTimeoutException) {
                 // Timeout per detik
             }
         }
@@ -82,6 +85,7 @@ class KonsumenPesananWhatsApp extends Command
         $koneksi->close();
 
         $this->info('Consumer Bot WhatsApp selesai.');
+
         return Command::SUCCESS;
     }
 }

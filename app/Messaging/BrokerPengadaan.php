@@ -11,6 +11,7 @@ class BrokerPengadaan
     public static function koneksi(): AMQPStreamConnection
     {
         $c = config('rabbitmq');
+
         return new AMQPStreamConnection(
             $c['host'] ?? 'rabbitmq',
             (int) ($c['port'] ?? 5672),

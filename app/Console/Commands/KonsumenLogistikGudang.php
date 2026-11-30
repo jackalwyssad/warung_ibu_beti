@@ -4,11 +4,13 @@ namespace App\Console\Commands;
 
 use App\Messaging\BrokerPengadaan;
 use Illuminate\Console\Command;
+use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PhpAmqpLib\Message\AMQPMessage;
 
 class KonsumenLogistikGudang extends Command
 {
     protected $signature = 'pengadaan:konsumen-logistik {--timeout=10 : Batas waktu tunggu pesan (detik)}';
+
     protected $description = 'Consumer antrean gudang.masuk: mencatat kedatangan barang dan pembaruan stok gudang';
 
     public function handle(): int
@@ -24,12 +26,12 @@ class KonsumenLogistikGudang extends Command
             $type = $msg->get('type');
             $routingKey = $msg->getRoutingKey();
 
-            $this->info("--------------------------------------------------");
+            $this->info('--------------------------------------------------');
             $this->info("[LOGISTIK GUDANG] Menerima event: {$type} (Key: {$routingKey})");
 
             if ($type === 'PesananPembelianDikonfirmasi') {
                 $this->line("  PO Baru Masuk: {$data['nomor_po']} dari {$data['nama_supplier']}");
-                $this->line("  Estimasi Datang: " . ($data['tanggal_estimasi'] ?? 'Belum ditentukan'));
+                $this->line('  Estimasi Datang: '.($data['tanggal_estimasi'] ?? 'Belum ditentukan'));
                 foreach ($data['items'] as $it) {
                     $this->line("   - {$it['sku']}: {$it['nama_barang']} ({$it['jumlah_pesan']} pcs)");
                 }
@@ -52,7 +54,7 @@ class KonsumenLogistikGudang extends Command
         while ($channel->is_consuming() && (time() - $mulai) < $timeout) {
             try {
                 $channel->wait(null, false, 1);
-            } catch (\PhpAmqpLib\Exception\AMQPTimeoutException) {
+            } catch (AMQPTimeoutException) {
                 // Timeout per detik biasa
             }
         }
@@ -61,6 +63,7 @@ class KonsumenLogistikGudang extends Command
         $koneksi->close();
 
         $this->info('Consumer Logistik Gudang selesai.');
+
         return Command::SUCCESS;
     }
 }

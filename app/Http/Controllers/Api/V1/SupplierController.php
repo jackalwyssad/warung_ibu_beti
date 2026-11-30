@@ -18,7 +18,7 @@ class SupplierController extends Controller
 
         if ($search = $request->query('q')) {
             $query->where('nama', 'like', "%{$search}%")
-                  ->orWhere('kode_supplier', 'like', "%{$search}%");
+                ->orWhere('kode_supplier', 'like', "%{$search}%");
         }
 
         return SupplierResource::collection($query->latest()->paginate(15));
@@ -36,6 +36,7 @@ class SupplierController extends Controller
     public function show(int $id): SupplierResource
     {
         $supplier = Supplier::findOrFail($id);
+
         return new SupplierResource($supplier);
     }
 }

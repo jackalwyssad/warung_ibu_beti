@@ -21,7 +21,7 @@ class CatatTransaksiKasirAction
     public function execute(array $data): TransaksiKasir
     {
         return DB::transaction(function () use ($data) {
-            $nomorTransaksi = 'TRX-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+            $nomorTransaksi = 'TRX-'.date('Ymd').'-'.strtoupper(Str::random(5));
             $totalBelanja = 0;
             $itemsToInsert = [];
 
@@ -77,7 +77,7 @@ class CatatTransaksiKasirAction
             $kembalian = max(0, $uangDiterima - $totalBelanja);
 
             Pembayaran::create([
-                'nomor_referensi' => 'PAY-' . strtoupper(Str::random(8)),
+                'nomor_referensi' => 'PAY-'.strtoupper(Str::random(8)),
                 'payable_id' => $transaksi->id,
                 'payable_type' => TransaksiKasir::class,
                 'metode' => $data['metode_bayar'] ?? 'tunai',

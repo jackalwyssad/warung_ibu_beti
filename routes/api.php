@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BarangController;
 use App\Http\Controllers\Api\V1\BotWhatsAppController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -11,44 +12,60 @@ use App\Http\Controllers\Api\V1\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    // 0. Health Check
+    // 0. Health Check (Publik)
     Route::get('/health', [HealthController::class, 'check']);
 
-    // ==========================================
-    // SISTEM UTAMA TUGAS 3
-    // ==========================================
+    // 1. Autentikasi Pengguna & Token Bearer (Publik)
+    Route::post('/auth/login', [AuthController::class, 'login']);
 
-    // 1. Sistem Stok / Inventori Sembako
-    Route::get('/barang', [BarangController::class, 'index']);
-    Route::post('/barang', [BarangController::class, 'store']);
-    Route::get('/barang/{sku}', [BarangController::class, 'show']);
-    Route::patch('/barang/{sku}/restock', [BarangController::class, 'restock']);
-
-    // 2. Sistem Kasir (POS) - Gaya Integrasi: Shared Database (Real-time ACID)
-    Route::get('/kasir/transaksi', [KasirController::class, 'index']);
-    Route::post('/kasir/transaksi', [KasirController::class, 'store']);
-
-    // 3. Bot Pemesanan WhatsApp - Gaya Integrasi: Messaging (RabbitMQ Asinkron)
+    // 2. Bot Pemesanan WhatsApp - Gaya Integrasi: Messaging Asinkron (Publik Webhook)
     Route::post('/wa/pesanan', [BotWhatsAppController::class, 'store']);
     Route::get('/wa/pesanan/{nomor}', [BotWhatsAppController::class, 'show']);
     Route::post('/wa/pesanan/{nomor}/konfirmasi', [BotWhatsAppController::class, 'konfirmasi']);
     Route::post('/wa/pesanan/{nomor}/tolak', [BotWhatsAppController::class, 'tolak']);
 
     // ==========================================
-    // SISTEM PENGADAAN & SUPPLIER (KULAKAN RESTOCK)
+    // ENDPOINT TERLINDUNGI (Bearer Token Sanctum)
     // ==========================================
-    Route::get('/suppliers', [SupplierController::class, 'index']);
-    Route::post('/suppliers', [SupplierController::class, 'store']);
-    Route::get('/suppliers/{id}', [SupplierController::class, 'show']);
+    Route::middleware('auth:sanctum')->group(function () {
+        // Info User & Logout
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-    Route::get('/pesanan', [PesananPembelianController::class, 'index']);
-    Route::post('/pesanan', [PesananPembelianController::class, 'store']);
-    Route::get('/pesanan/{id}', [PesananPembelianController::class, 'show']);
-    Route::post('/pesanan/{id}/konfirmasi', [PesananPembelianController::class, 'konfirmasi']);
+        // Katalog Stok Sembako (Kasir & Admin dapat melihat untuk operasional)
+        Route::get('/barang', [BarangController::class, 'index']);
+        Route::get('/barang/{sku}', [BarangController::class, 'show']);
 
-    Route::get('/penerimaan', [PenerimaanBarangController::class, 'index']);
-    Route::post('/pesanan/{id}/terima-barang', [PenerimaanBarangController::class, 'store']);
+        // Fitur Kasir & Admin (Transaksi POS & Buku Transaksi)
+        Route::middleware('role:kasir,admin')->group(function () {
+            Route::get('/kasir/transaksi', [KasirController::class, 'index']);
+            Route::post('/kasir/transaksi', [KasirController::class, 'store']);
+            Route::get('/kasir/transaksi/{nomor}', [KasirController::class, 'show']);
+        });
 
-    Route::get('/hutang', [HutangDagangController::class, 'index']);
-    Route::post('/hutang/{id}/bayar', [HutangDagangController::class, 'bayar']);
+        // Fitur Eksklusif Admin/Pemilik (Restock, Master Barang, Logistik Supplier)
+        Route::middleware('role:admin')->group(function () {
+            // Inventori Restock, Kurangi Stok (Kadaluarsa/Rusak), Tambah & Hapus Master
+            Route::post('/barang', [BarangController::class, 'store']);
+            Route::patch('/barang/{sku}/restock', [BarangController::class, 'restock']);
+            Route::patch('/barang/{sku}/kurangi-stok', [BarangController::class, 'kurangiStok']);
+            Route::delete('/barang/{sku}', [BarangController::class, 'destroy']);
+
+            // Supplier & Kulakan
+            Route::get('/suppliers', [SupplierController::class, 'index']);
+            Route::post('/suppliers', [SupplierController::class, 'store']);
+            Route::get('/suppliers/{id}', [SupplierController::class, 'show']);
+
+            Route::get('/pesanan', [PesananPembelianController::class, 'index']);
+            Route::post('/pesanan', [PesananPembelianController::class, 'store']);
+            Route::get('/pesanan/{id}', [PesananPembelianController::class, 'show']);
+            Route::post('/pesanan/{id}/konfirmasi', [PesananPembelianController::class, 'konfirmasi']);
+
+            Route::get('/penerimaan', [PenerimaanBarangController::class, 'index']);
+            Route::post('/pesanan/{id}/terima-barang', [PenerimaanBarangController::class, 'store']);
+
+            Route::get('/hutang', [HutangDagangController::class, 'index']);
+            Route::post('/hutang/{id}/bayar', [HutangDagangController::class, 'bayar']);
+        });
+    });
 });

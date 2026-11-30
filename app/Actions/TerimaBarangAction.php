@@ -21,7 +21,7 @@ class TerimaBarangAction
         return DB::transaction(function () use ($pesananId, $data) {
             $po = PesananPembelian::with('items')->where('id', $pesananId)->lockForUpdate()->firstOrFail();
 
-            if (!in_array($po->status, ['dikonfirmasi', 'diproses'])) {
+            if (! in_array($po->status, ['dikonfirmasi', 'diproses'])) {
                 throw new PesananTidakValidException(
                     "Penerimaan barang hanya dapat dilakukan untuk pesanan berstatus dikonfirmasi/diproses. Status: {$po->status}"
                 );
@@ -30,7 +30,7 @@ class TerimaBarangAction
             $supplier = Supplier::where('id', $po->supplier_id)->lockForUpdate()->firstOrFail();
 
             // Generate nomor penerimaan unik
-            $nomorPenerimaan = 'RCV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+            $nomorPenerimaan = 'RCV-'.date('Ymd').'-'.strtoupper(Str::random(5));
 
             $semuaSelesai = true;
             $rincianBarang = [];
@@ -50,7 +50,7 @@ class TerimaBarangAction
 
                 // UPDATE STOK TOKO OTOMATIS (Hubungan hulu pengadaan ke hilir stok)
                 $barang = Barang::firstOrNew(['sku' => $itemPo->sku]);
-                if (!$barang->exists) {
+                if (! $barang->exists) {
                     $barang->nama_barang = $itemPo->nama_barang;
                     $barang->kategori = 'sembako';
                     $barang->stok = 0;
@@ -90,7 +90,7 @@ class TerimaBarangAction
 
             // Jika pembayaran tempo, catat / perbarui Hutang Dagang
             if ($po->metode_bayar === 'tempo' && $totalNilaiDiterima > 0) {
-                $faktur = 'INV-' . $po->nomor_po;
+                $faktur = 'INV-'.$po->nomor_po;
                 $hutang = HutangDagang::firstOrNew(
                     ['nomor_faktur' => $faktur],
                     [

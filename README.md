@@ -12,6 +12,21 @@
 
 ---
 
+## Berkas Deliverable Checkpoint 2 (Proyek Akhir 25IF1504)
+
+1. **Laporan Singkat Resmi Checkpoint 2 (PDF 2 Halaman):** [`CP2 - Kelompok Intel.pdf`](./CP2%20-%20Kelompok%20Intel.pdf)  
+   *Memuat Identitas Kelompok Intel, Akun Uji Demo, Peta Akses Role & Endpoint, Alur Data Shared DB, Pembagian Tugas, 6 Tangkapan Layar Asli UI & Respons 401/403, serta Checklist Evaluasi 120 Poin.*
+2. **Panduan Live Demo Anti-Error Checkpoint 2:** [`LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt`](./LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt)  
+   *Panduan demonstrasi langsung 4 menit (Jacky, Arya, Aldi, Andhi) lengkap dengan skrip narasi dan tombol uji live 401/403.*
+3. **Antarmuka Pengguna Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php)  
+   *Layanan Kasir POS (pilih barang, keranjang, hitung kembalian, cetak struk), Buku Transaksi (filter tanggal & metode bayar, detail nota), Manajemen Inventori Admin, dan Toolbar Pengujian Interaktif.*
+4. **Otentikasi & Otorisasi Berbasis Role (RBAC):**  
+   *Token Bearer via Laravel Sanctum, hash password Bcrypt, serta middleware `EnsureUserHasRole` yang menolak request tanpa token (401) dan tanpa hak (403 Problem Details RFC 9457).*
+5. **Otomasi Pengujian (Automated Tests 100% Pass):** [`tests/Feature/AuthenticationTest.php`](./tests/Feature/AuthenticationTest.php) & [`tests/Feature/RoleAuthorizationTest.php`](./tests/Feature/RoleAuthorizationTest.php)  
+   *25 feature & unit tests dengan 87 assertions yang menjamin keandalan sistem.*
+
+---
+
 ## Berkas Deliverable Checkpoint 1 (Proyek Akhir 25IF1504)
 
 1. **Kontrak API (OpenAPI 3.1 & Problem Details RFC 9457):** [`openapi.yaml`](./openapi.yaml)  

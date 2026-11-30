@@ -12,11 +12,29 @@ use Illuminate\Http\Request;
 
 class KasirController extends Controller
 {
+    /**
+     * Buku Transaksi Kasir (Daftar transaksi dengan pencarian & filter per tanggal).
+     */
     public function index(Request $request): JsonResponse
     {
-        $transaksi = TransaksiKasir::with(['items', 'pembayaran'])
-            ->latest()
-            ->paginate(15);
+        $query = TransaksiKasir::with(['items', 'pembayaran'])->latest('tanggal_transaksi');
+
+        if ($search = $request->query('q')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('nomor_transaksi', 'like', "%{$search}%")
+                    ->orWhere('kasir_nama', 'like', "%{$search}%");
+            });
+        }
+
+        if ($metode = $request->query('metode_bayar')) {
+            $query->where('metode_bayar', $metode);
+        }
+
+        if ($tanggal = $request->query('tanggal')) {
+            $query->whereDate('tanggal_transaksi', $tanggal);
+        }
+
+        $transaksi = $query->paginate(15);
 
         return response()->json([
             'status' => 'success',
@@ -24,6 +42,9 @@ class KasirController extends Controller
         ]);
     }
 
+    /**
+     * Catat transaksi penjualan kasir baru (Shared Database ACID).
+     */
     public function store(CatatTransaksiKasirRequest $request, CatatTransaksiKasirAction $action): JsonResponse
     {
         try {
@@ -44,5 +65,21 @@ class KasirController extends Controller
                 'sku' => $e->sku,
             ], 422);
         }
+    }
+
+    /**
+     * Halaman detail transaksi kasir.
+     */
+    public function show(string $nomor): JsonResponse
+    {
+        $transaksi = TransaksiKasir::with(['items', 'pembayaran'])
+            ->where('nomor_transaksi', $nomor)
+            ->orWhere('id', $nomor)
+            ->firstOrFail();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $transaksi,
+        ]);
     }
 }

@@ -1,0 +1,118 @@
+================================================================================
+  PANDUAN LIVE DEMO TERPADU WARUNG IBU BETI (CHECKPOINT 2 - 25IF1504)
+  AUTENTIKASI PENGGUNA, OTORISASI ROLE & UI LAYANAN UTAMA
+  KELOMPOK INTEL - STMIK BANDUNG (KURIKULUM 2025)
+  FORMAT PLAIN TEXT ANTI-ERROR (SIAP DEMO DI DEPAN DEWAN PENGUJI)
+================================================================================
+
+LINK BROWSER YANG DIBUKA SEBELUM DEMO DIMULAI:
+--------------------------------------------------------------------------------
+1. Antarmuka UI Utama (POS & Buku Trx) : http://localhost:8090/
+2. Health Check API Backend           : http://localhost:8090/api/v1/health
+
+AKUN UJI RESMI DEMO CHECKPOINT 2:
+--------------------------------------------------------------------------------
+1. Kasir POS       : kasir@warungbeti.com | password123 (Mbak Sri - Role: kasir)
+2. Admin / Pemilik : admin@warungbeti.com | password123 (Ibu Beti - Role: admin)
+*Password tersimpan dalam hash Bcrypt (12 rounds) di database.
+
+================================================================================
+SENJATA UTAMA: BUKTI PENGUJIAN OTOMATIS 100% LOLOS (25 TESTS)
+================================================================================
+Jalankan di terminal WSL untuk membuktikan seluruh skenario Checkpoint 2 lolos:
+
+php artisan test
+
+(Hasil: 25 passed, 87 assertions, durasi ~2 detik, 0 failed)
+
+================================================================================
+PEMBAGIAN DEMO LANGSUNG DI DEPAN DOSEN PENGUJI (4 MENIT)
+================================================================================
+
+--------------------------------------------------------------------------------
+BAGIAN 1: JACKY FIRMANSAH (1224010) - LOGIN, IDENTITAS & TOKEN BEARER
+WAKTU: MENIT 00:00 - 01:00 (POIN RUBRIK A: 30 POIN)
+--------------------------------------------------------------------------------
+1. Tampilkan halaman login di browser: http://localhost:8090/
+2. Jelaskan bahwa password di-hash secara aman menggunakan Bcrypt di database.
+3. Klik tombol demo cepat: "[Login sebagai Kasir (Mbak Sri)]".
+4. Tunjukkan token Bearer diterbitkan via Laravel Sanctum dan disimpan di UI.
+   Badge role "KASIR" warna hijau muncul di navbar kanan atas.
+5. Tekan tombol demo "[Uji 401]" di navbar:
+   Tunjukkan banner pop-up merah bertuliskan:
+   "HTTP 401 Unauthorized - Permintaan ditolak karena tidak menyertakan Authorization Bearer Token".
+
+--- Skrip Narasi Jacky ---
+"Selamat pagi/siang Bapak/Ibu Dewan Penguji. Kami dari kelompok Intel mendemonstrasikan Checkpoint 2 untuk Warung Ibu Beti. Di layar, saya membuka halaman login. Password disimpan dengan hash Bcrypt sehingga aman. Saya login sebagai kasir Mbak Sri dengan 1-klik, sistem menerbitkan Bearer Token Sanctum yang otomatis dikirim pada header Authorization di setiap request. Saat saya klik tombol Uji 401, endpoint API langsung menolak request tanpa token dengan status HTTP 401 Problem Details. Selanjutnya rekan saya Arya akan mendemonstrasikan UI Kasir POS."
+
+
+--------------------------------------------------------------------------------
+BAGIAN 2: ARYA KUSUMA DINATA (1224005) - UI LAYANAN UTAMA KASIR POS
+WAKTU: MENIT 01:00 - 02:00 (POIN RUBRIK C: 40 POIN)
+--------------------------------------------------------------------------------
+1. Di layar POS, tunjukkan katalog sembako (Beras, Minyak, Gula, dll) dimuat dari API.
+2. Klik tombol "+" pada Beras Pandan Wangi 5kg (Stok awal: 50 karung).
+3. Klik tombol "+" pada Minyak Goreng Sawit 2L.
+4. Di keranjang belanja sebelah kanan:
+   - Tunjukkan total tagihan terhitung otomatis.
+   - Klik tombol pembayaran "Tunai", klik pil uang "100rb" atau "200rb".
+   - Tunjukkan kembalian terhitung instan dan akurat.
+5. Klik tombol "[Simpan Transaksi Kasir]":
+   - Muncul pop-up struk belanja resmi "WARUNG IBU BETI".
+   - Tunjukkan stok beras di katalog seketika berkurang 1 unit secara real-time via Shared Database ACID.
+6. Buktikan proteksi stok jika kasir mencoba checkout melebihi stok yang ada (HTTP 422 RFC 9457).
+
+--- Skrip Narasi Arya ---
+"Terima kasih Jacky. Layanan utama kasir POS kami rancang interaktif dan responsif. Kasir dapat mencari barang, menyaring kategori, dan menambahkan sembako ke keranjang. Saya memilih Beras dan Minyak, memasukkan uang tunai Rp200.000, kembalian terhitung Rp87.000, lalu saya klik Simpan Transaksi. Transaksi berhasil, struk belanja tercetak, dan stok barang langsung berkurang secara atomik via Shared Database. Sekarang rekan saya Aldi akan mendemonstrasikan Buku Transaksi."
+
+
+--------------------------------------------------------------------------------
+BAGIAN 3: MOCHAMAD ALDI ARDIANSYAH (1224020) - BUKU TRANSAKSI & INTEGRASI E2E
+WAKTU: MENIT 02:00 - 03:00 (POIN RUBRIK D: 25 POIN)
+--------------------------------------------------------------------------------
+1. Klik tab "[Buku Transaksi]" pada navbar.
+2. Buktikan bahwa transaksi kasir yang baru saja dibuat oleh Arya langsung muncul di baris paling atas tabel!
+3. Tunjukkan kartu ringkasan: Total Transaksi dan Total Omset Penjualan.
+4. Tunjukkan fitur filter:
+   - Pilih tanggal hari ini pada filter tanggal.
+   - Ubah filter metode bayar (Tunai / QRIS).
+5. Klik tombol "[Detail]" pada salah satu baris transaksi:
+   - Terbuka modal rincian nota yang memuat nama kasir, waktu, daftar item belanja, subtotal, dan metode bayar.
+
+--- Skrip Narasi Aldi ---
+"Terima kasih Arya. Di menu Buku Transaksi, kami membuktikan integrasi end-to-end berjalan sempurna. Transaksi kasir dari POS seketika tercatat di database dan tampil di buku transaksi tanpa keterlambatan. Pemilik atau kasir dapat memfilter data berdasarkan tanggal transaksi dan metode bayar, serta membuka modal detail untuk memeriksa rincian tiap item belanjaan. Sekarang rekan saya Andhi akan mendemonstrasikan otorisasi berbasis role dan pengujian error 403."
+
+
+--------------------------------------------------------------------------------
+BAGIAN 4: ANDHI YUDHA PERMANA (1224017) - OTORISASI ROLE & PENGUJIAN HTTP 403
+WAKTU: MENIT 03:00 - 04:00 (POIN RUBRIK B: 25 POIN)
+--------------------------------------------------------------------------------
+1. Tunjukkan navbar saat login sebagai Kasir:
+   Menu "Inventori & Restock" TIDAK MUNCUL (disembunyikan dari kasir).
+2. Tekan tombol demo "[Uji 403]" di navbar:
+   - UI mengirim request PATCH restock menggunakan token kasir.
+   - Server backend menolak keras dan menampilkan modal error:
+     "HTTP 403 Forbidden (Akses Ditolak) - Pengguna 'Mbak Sri' dengan role 'kasir' tidak memiliki hak akses ke endpoint ini. Hak akses yang diizinkan: admin."
+   - Jelaskan: "Menyembunyikan menu saja tidak cukup, backend API kami tetap menolak dengan HTTP 403 RFC 9457!"
+3. Klik tombol Logout di kanan atas.
+4. Login kembali menggunakan akun Admin: "[Login sebagai Admin (Ibu Beti)]".
+5. Tunjukkan navbar sekarang menampilkan menu khusus: "[Inventori & Restock (Admin)]".
+6. Klik tab Inventori, tunjukkan 3 aksi manajemen stok admin:
+   - Klik "[+ Restock]" untuk menambah pasokan barang baru (+20 unit).
+   - Klik "[- Kurangi (Kadaluarsa)]" untuk membuang barang yang kadaluarsa/rusak fisik.
+   - Klik "[Hapus]" untuk menghapus item yang sudah tidak dijual dari master katalog.
+   Tunjukkan seluruh aksi admin diizinkan dan terverifikasi di backend.
+
+--- Skrip Narasi Andhi ---
+"Terima kasih Aldi. Pada aspek otorisasi role, sistem kami menerapkan pengamanan ganda. Di sisi UI, menu khusus admin otomatis disembunyikan saat pengguna adalah kasir. Namun menyembunyikan menu saja tidak cukup: saat kasir mencoba memanggil endpoint admin lewat tombol Uji 403, middleware backend tetap menolak dengan status HTTP 403 Forbidden RFC 9457. Begitu saya logout dan login sebagai Admin Ibu Beti, menu inventori muncul. Admin dapat menambah restock, mengurangi stok akibat barang kadaluarsa atau rusak, serta menghapus barang dari katalog secara sah. Seluruh 4 indikator penilaian Checkpoint 2 telah kami penuhi 100%."
+
+================================================================================
+CHECKLIST SEBELUM DEMO DIMULAI (PASTIKAN SEMUA CENTANG HIJAU):
+[X] Semua layanan (API dan UI) sudah bisa dijalankan di laptop kelompok.
+[X] Akun uji untuk setiap role sudah dibuat (kasir & admin via seeder).
+[X] Request tanpa token ditolak HTTP 401; akses tanpa hak ditolak HTTP 403.
+[X] Transaksi dari POS langsung muncul di Buku Transaksi.
+[X] Pesan error tampil jelas di UI (401 unauthenticated, 403 forbidden, 422 stok kurang).
+[X] Tidak ada kredensial asli/rahasia di kode; password di-hash Bcrypt.
+[X] Laporan singkat "CP2 - Kelompok Intel.pdf" (2 halaman) sudah di-generate siap unggah.
+================================================================================

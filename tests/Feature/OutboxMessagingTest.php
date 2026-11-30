@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\OutboxKirim;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class OutboxMessagingTest extends TestCase
@@ -14,7 +14,7 @@ class OutboxMessagingTest extends TestCase
     public function test_artisan_kirim_outbox_berjalan_tanpa_error(): void
     {
         OutboxKirim::create([
-            'event_id' => (string) \Illuminate\Support\Str::uuid(),
+            'event_id' => (string) Str::uuid(),
             'event_type' => 'TestEvent',
             'routing_key' => 'pengadaan.test',
             'payload' => ['keterangan' => 'Uji Outbox'],

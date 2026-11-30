@@ -12,6 +12,8 @@ class SupplierApiTest extends TestCase
 
     public function test_dapat_membuat_supplier_baru(): void
     {
+        $this->actingAsAdmin();
+
         $response = $this->postJson('/api/v1/suppliers', [
             'kode_supplier' => 'SUP-001',
             'nama' => 'PT Sumber Sembako Utama',
@@ -32,6 +34,8 @@ class SupplierApiTest extends TestCase
 
     public function test_dapat_mengambil_daftar_supplier(): void
     {
+        $this->actingAsAdmin();
+
         Supplier::create([
             'kode_supplier' => 'SUP-A',
             'nama' => 'Distributor A',
