@@ -23,7 +23,7 @@
 4. **Otentikasi & Otorisasi Berbasis Role (RBAC):**  
    *Token Bearer via Laravel Sanctum, hash password Bcrypt, serta middleware `EnsureUserHasRole` yang menolak request tanpa token (401) dan tanpa hak (403 Problem Details RFC 9457).*
 5. **Otomasi Pengujian (Automated Tests 100% Pass):** [`tests/Feature/AuthenticationTest.php`](./tests/Feature/AuthenticationTest.php) & [`tests/Feature/RoleAuthorizationTest.php`](./tests/Feature/RoleAuthorizationTest.php)  
-   *25 feature & unit tests dengan 87 assertions yang menjamin keandalan sistem.*
+   *28 feature & unit tests dengan 96 assertions yang menjamin keandalan sistem.*
 
 ---
 
@@ -143,7 +143,7 @@ Proyek ini berjalan di atas Docker Compose (Laravel Sail):
 
 ### Langkah 1: Kloning & Pengaturan Environment
 ```bash
-git clone https://github.com/jackyfirmansah18/warung_ibu_beti.git
+git clone https://github.com/jackalwyssad/warung_ibu_beti.git
 cd warung_ibu_beti
 cp .env.example .env
 ```

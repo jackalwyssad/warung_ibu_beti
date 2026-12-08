@@ -1112,7 +1112,7 @@
                             <span class="text-xs font-black text-slate-900 num-tabular">${formatCurrency(item.harga_jual)}</span>
                             <button onclick="addCartItem('${item.sku}')" ${habis ? 'disabled' : ''} class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center gap-1 shadow-2xs" title="Tambah ke keranjang">
                                 <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                                <span>Beli</span>
+                                <span>Tambah</span>
                             </button>
                         </div>
                     </div>
