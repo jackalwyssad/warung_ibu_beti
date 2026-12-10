@@ -201,11 +201,207 @@ async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false) {
 • Restock / Tambah Stok: *RESTOCK#${contohSku}#10*
 • Kurangi Stok (Kadaluarsa/Rusak): *KURANGI#${contohSku}#2#Kadaluarsa*
 • Konfirmasi Kirim Pesanan: *YA* atau *KONFIRMASI#WA-XXXXX*
-• Tolak Pesanan: *TOLAK* atau *TOLAK#WA-XXXXX*
-• Cek Stok Real-Time: *stok*`;
+• Tolak Pesanan (+ alasan otomatis): *TOLAK* atau *TOLAK#Alasan*
+• Cek Stok Real-Time: *stok*
+_(Semua perintah & SKU bebas huruf besar/kecil, pesan TOLAK di chat pelanggan otomatis disembunyikan)_`;
     }
 
     return balasan;
+}
+
+/**
+ * Mengekstrak digit nomor telepon bersih dari JID WhatsApp (misal 628xxx:1@s.whatsapp.net -> 628xxx).
+ */
+function extractPhoneDigits(jid) {
+    if (!jid || typeof jid !== 'string') return '';
+    return jid.split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
+}
+
+/**
+ * Menyelesaikan identitas kontak pengirim agar @lid internal tidak ditampilkan sebagai nomor palsu (+63...).
+ */
+function resolveSenderIdentity(msg, from, isGroup, lidToPhone) {
+    const senderJid = isGroup ? (msg.key.participant || msg.participant || from) : from;
+    const rawId = senderJid ? senderJid.split('@')[0].split(':')[0] : '';
+    const pnCandidate = isGroup
+        ? (msg.key.participantPn || msg.key.senderPn)
+        : (msg.key.senderPn || msg.key.participantPn);
+
+    let phone = '';
+    if (pnCandidate) {
+        phone = extractPhoneDigits(pnCandidate);
+        if (phone && senderJid && senderJid.endsWith('@lid')) {
+            lidToPhone.set(senderJid, phone);
+        }
+    } else if (senderJid && senderJid.endsWith('@s.whatsapp.net')) {
+        phone = extractPhoneDigits(senderJid);
+    } else if (senderJid && lidToPhone.has(senderJid)) {
+        phone = lidToPhone.get(senderJid);
+    }
+
+    if (phone) {
+        return {
+            senderJid,
+            rawId,
+            phone,
+            isPhoneNumber: true,
+            storedPhone: phone,
+            displayContact: `+${phone}`,
+        };
+    }
+
+    return {
+        senderJid,
+        rawId,
+        phone: '',
+        isPhoneNumber: false,
+        storedPhone: rawId ? `lid:${rawId}` : 'unknown',
+        displayContact: rawId ? `ID WA: ${rawId}` : '-',
+    };
+}
+
+/**
+ * Memformat tampilan kontak di balasan WhatsApp agar lid:xxx tidak tampil sebagai +lid:xxx.
+ */
+function formatContactLabel(rawPhone) {
+    if (!rawPhone) return '-';
+    const s = String(rawPhone).trim();
+    if (s.startsWith('lid:')) {
+        return `ID WA: ${s.slice(4)}`;
+    }
+    return `+${s.replace(/^\+/, '')}`;
+}
+
+/**
+ * Mengecek apakah error API berasal dari SKU yang tidak ditemukan di database barang.
+ */
+function isSkuNotFoundError(err) {
+    const status = err?.response?.status;
+    const data = err?.response?.data || {};
+    if (status === 404) {
+        return true;
+    }
+    if (status === 422 && data.title !== 'Stok Tidak Mencukupi' && data.stok_tersedia === undefined) {
+        if (data.errors && (data.errors['items.0.sku'] || data.errors.sku)) {
+            return true;
+        }
+        const msg = String(data.message || data.detail || '').toLowerCase();
+        if (msg.includes('sku')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Membangun pesan error ramah ketika user memasukkan kode SKU yang tidak dikenali.
+ */
+async function buildSkuNotFoundMessage(wrongSku) {
+    let daftarText = '';
+    try {
+        const barangList = await fetchAllBarang();
+        if (barangList.length > 0) {
+            daftarText = '\n\n📋 *Daftar Kode SKU yang Tersedia di Warung:*\n' +
+                barangList.map((b, idx) => {
+                    const sisa = Number(b.stok);
+                    const labelStok = sisa > 0 ? `${sisa} ${b.satuan || 'unit'}` : 'HABIS';
+                    return `${idx + 1}. \`${b.sku}\` - *${b.nama_barang}* (Stok: ${labelStok})`;
+                }).join('\n');
+        }
+    } catch (_) {}
+
+    return `❌ *KODE SKU TIDAK DITEMUKAN!*\n\n` +
+        `Kode SKU \`${wrongSku}\` tidak terdaftar atau salah ketik.${daftarText}\n\n` +
+        `💡 _Pastikan huruf dan tanda hubung \`-\` persis seperti daftar di atas, atau ketik *menu*._`;
+}
+
+const DEFAULT_TOLAK_REASON = 'Stok barang pesanan Anda baru saja habis terjual di toko fisik.';
+
+function getJidUserPart(jid) {
+    if (!jid || typeof jid !== 'string') return '';
+    return jid.split('@')[0].split(':')[0];
+}
+
+function isAdminSelfChat(from, adminJid, adminLid) {
+    const fromBase = getJidUserPart(from);
+    const adminPhoneBase = getJidUserPart(adminJid);
+    const adminLidBase = getJidUserPart(adminLid);
+    return Boolean(
+        (adminPhoneBase && fromBase === adminPhoneBase) ||
+        (adminLidBase && fromBase === adminLidBase)
+    );
+}
+
+function findLatestOrderForChat(orderOrigins, chatJid) {
+    for (const [, info] of [...orderOrigins.entries()].reverse()) {
+        if (info?.from === chatJid && info?.nomorPesanan) {
+            return info.nomorPesanan;
+        }
+    }
+    return null;
+}
+
+function parseTolakCommand(text) {
+    const clean = text.trim().toLowerCase();
+    if (['tolak', 'batal', 'reject', '0'].includes(clean)) {
+        return { targetOrder: 'latest', alasan: DEFAULT_TOLAK_REASON };
+    }
+
+    if (text.includes('#')) {
+        const parts = text.split('#').map(p => p.trim());
+        const p1 = parts[1] || '';
+        const p2 = parts.slice(2).join('#').trim();
+        if (!p1) {
+            return { targetOrder: 'latest', alasan: p2 || DEFAULT_TOLAK_REASON };
+        }
+        const looksLikeOrderRef = /^wa-/i.test(p1) || /^\d+$/.test(p1);
+        if (looksLikeOrderRef) {
+            return {
+                targetOrder: p1.toUpperCase(),
+                alasan: p2 || DEFAULT_TOLAK_REASON,
+            };
+        }
+        return {
+            targetOrder: 'latest',
+            alasan: parts.slice(1).join('#').trim() || DEFAULT_TOLAK_REASON,
+        };
+    }
+
+    const spaceParts = text.trim().split(/\s+/);
+    const arg1 = (spaceParts[1] || '').trim();
+    const rest = spaceParts.slice(2).join(' ').trim();
+    if (!arg1) {
+        return { targetOrder: 'latest', alasan: DEFAULT_TOLAK_REASON };
+    }
+    if (/^wa-/i.test(arg1) || /^\d+$/.test(arg1)) {
+        return {
+            targetOrder: arg1.toUpperCase(),
+            alasan: rest || DEFAULT_TOLAK_REASON,
+        };
+    }
+    return {
+        targetOrder: 'latest',
+        alasan: spaceParts.slice(1).join(' ').trim() || DEFAULT_TOLAK_REASON,
+    };
+}
+
+function buildCustomerCancelMessage(namaPelanggan, nomorPesanan, alasan) {
+    const nama = namaPelanggan || 'Kak';
+    return `🚫 *MOHON MAAF, PESANAN TIDAK DAPAT DIPROSES*\n\n` +
+        `Halo Kak *${nama}*, pesanan Anda (*${nomorPesanan}*) terpaksa kami batalkan.\n` +
+        `📌 *Alasan:* ${alasan}\n\n` +
+        `💡 _Silakan ketik *stok* atau *menu* untuk melihat barang dan sisa stok terkini yang masih tersedia. Terima kasih pengertiannya!_ 🙏`;
+}
+
+async function hideAdminCommandMessage(sock, from, msg, inCustomerChat) {
+    if (!inCustomerChat || !msg?.key) return false;
+    try {
+        await sock.sendMessage(from, { delete: msg.key });
+        return true;
+    } catch (delErr) {
+        console.warn('   ⚠️ Gagal menyembunyikan pesan perintah admin:', delErr?.message || delErr);
+        return false;
+    }
 }
 
 async function connectToWhatsApp() {
@@ -232,11 +428,35 @@ async function connectToWhatsApp() {
 
     let adminPhone = '';
     let adminJid = '';
+    let adminLid = '';
     // Simpan riwayat asal chat pesanan (apakah dari grup atau chat pribadi)
     const orderOrigins = new Map();
+    // Peta @lid -> nomor telepon asli saat WhatsApp membagikan nomor pengirim
+    const lidToPhone = new Map();
     // Simpan riwayat pelanggan pribadi yang sudah pernah disambut (cooldown 6 jam)
     const welcomedUsers = new Map();
     const WELCOME_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+    sock.ev.on('chats.phoneNumberShare', ({ lid, jid }) => {
+        const phone = extractPhoneDigits(jid);
+        if (lid && phone) {
+            lidToPhone.set(lid, phone);
+        }
+    });
+
+    const recordContactMappings = (contacts) => {
+        if (!Array.isArray(contacts)) return;
+        for (const c of contacts) {
+            if (c?.lid && c?.id && c.id.endsWith('@s.whatsapp.net')) {
+                const phone = extractPhoneDigits(c.id);
+                if (phone) {
+                    lidToPhone.set(c.lid, phone);
+                }
+            }
+        }
+    };
+    sock.ev.on('contacts.upsert', recordContactMappings);
+    sock.ev.on('contacts.update', recordContactMappings);
 
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
@@ -264,23 +484,24 @@ async function connectToWhatsApp() {
                 console.log('   lalu jalankan ulang bot untuk memindai QR Code baru.');
             }
         } else if (connection === 'open') {
-            adminPhone = jidNormalizedUser(sock.user?.id || '').replace(/@.+/, '');
-            adminJid = `${adminPhone}@s.whatsapp.net`;
+            adminPhone = extractPhoneDigits(jidNormalizedUser(sock.user?.id || ''));
+            adminJid = adminPhone ? `${adminPhone}@s.whatsapp.net` : '';
+            adminLid = sock.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
 
             console.log('\n============================================================');
             console.log(' 🎉 BOT WHATSAPP WARUNG IBU BETI BERHASIL TERHUBUNG!');
             console.log(` 📱 Nomor WA Admin Toko (HP Anda): +${adminPhone}`);
             console.log(' 🟢 Status: AKTIF & TERSINKRONISASI DENGAN KATALOG WEB');
             console.log('============================================================\n');
-            console.log('💡 PANDUAN PENGUJIAN:');
+            console.log('💡 PANDUAN PENGUJIAN (Semua perintah & SKU bebas huruf besar/kecil):');
             console.log('1. CEK KATALOG / STOK TERBARU DARI WEB:');
             console.log('   Ketik: menu  atau  stok');
             console.log('2. TRANSAKSI OFFLINE (Khusus Chat Admin ke Diri Sendiri):');
-            console.log('   Ketik: OFFLINE#BRS-PREM-5KG#1 (Stok toko & web langsung terpotong)');
+            console.log('   Ketik: offline#brs-prem-5kg#1 (Stok toko & web langsung terpotong)');
             console.log('3. PEMESANAN ONLINE (Pelanggan Chat ke Bot):');
-            console.log('   Ketik: PESAN#Nama Pelanggan#Alamat#BRS-PREM-5KG#2');
-            console.log('4. KONFIRMASI / KELOLA ADMIN:');
-            console.log('   Ketik: YA / KONFIRMASI#WA-XXXXX / RESTOCK#SKU#Qty / KURANGI#SKU#Qty#Alasan\n');
+            console.log('   Ketik: pesan#Nama Pelanggan#Alamat#BRS-PREM-5KG#2');
+            console.log('4. KONFIRMASI / TOLAK / KELOLA ADMIN:');
+            console.log('   ya | tolak (auto-hide & kirim alasan) | tolak#Alasan | restock#SKU#Qty | kurangi#SKU#Qty#Alasan\n');
         }
     });
 
@@ -294,17 +515,24 @@ async function connectToWhatsApp() {
             const from = msg.key.remoteJid;
             const isGroup = from.endsWith('@g.us');
 
-            // Pengirim pesan sesungguhnya (di grup = participant, di chat pribadi = remoteJid)
-            const senderJid = isGroup ? (msg.key.participant || msg.participant || from) : from;
-            const senderNumber = senderJid.replace(/@.+/, '');
+            // Pengirim pesan sesungguhnya & resolusi nomor WA asli (hindari @lid tampil sebagai nomor palsu)
+            const senderInfo = resolveSenderIdentity(msg, from, isGroup, lidToPhone);
+            const senderJid = senderInfo.senderJid;
             const pushName = msg.pushName || 'Pelanggan';
 
-            // Cek apakah pesan dikirim oleh Admin (chat ke diri sendiri / fromMe / nomor bot)
+            // Cek apakah pesan dikirim oleh Admin (chat ke diri sendiri / fromMe / nomor atau LID bot)
             if (!adminPhone && sock.user?.id) {
-                adminPhone = jidNormalizedUser(sock.user.id).replace(/@.+/, '');
-                adminJid = `${adminPhone}@s.whatsapp.net`;
+                adminPhone = extractPhoneDigits(jidNormalizedUser(sock.user.id));
+                adminJid = adminPhone ? `${adminPhone}@s.whatsapp.net` : '';
+                adminLid = sock.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
             }
-            const isFromAdmin = msg.key.fromMe || (adminPhone && senderNumber === adminPhone);
+            const senderLidBase = senderJid && senderJid.endsWith('@lid') ? senderJid.split('@')[0].split(':')[0] : '';
+            const adminLidBase = adminLid ? adminLid.split('@')[0].split(':')[0] : '';
+            const isFromAdmin = Boolean(
+                msg.key.fromMe ||
+                (adminPhone && senderInfo.phone === adminPhone) ||
+                (adminLidBase && senderLidBase && senderLidBase === adminLidBase)
+            );
 
             const text = (
                 msg.message.conversation ||
@@ -315,7 +543,7 @@ async function connectToWhatsApp() {
 
             if (!text) continue;
 
-            console.log(`📩 [PESAN MASUK] Dari: +${senderNumber} (${pushName}) ${isGroup ? '[GRUP]' : '[PRIBADI]'} [Admin: ${isFromAdmin ? 'YA' : 'BUKAN'}]: "${text}"`);
+            console.log(`📩 [PESAN MASUK] Dari: ${senderInfo.displayContact} (${pushName}) ${isGroup ? '[GRUP]' : '[PRIBADI]'} [Admin: ${isFromAdmin ? 'YA' : 'BUKAN'}]: "${text}"`);
 
             const cleanText = text.toLowerCase();
 
@@ -376,7 +604,7 @@ async function connectToWhatsApp() {
             // 3. FITUR TRANSAKSI OFFLINE (KHUSUS ADMIN CHAT KE DIRI SENDIRI)
             // Format: OFFLINE#SKU#Qty
             // ========================================================
-            if (cleanText.startsWith('offline#') || cleanText.startsWith('kasir#')) {
+            if (/^(offline|kasir)\s*#/.test(cleanText)) {
                 if (!isFromAdmin) {
                     await sock.sendMessage(from, { text: '⚠️ Perintah ini khusus untuk Admin Kasir Toko Warung Ibu Beti.' }, { quoted: msg });
                     continue;
@@ -437,8 +665,13 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
                     console.log(`   ✅ [OFFLINE SUKSES] Stok ${sku} berkurang ${qty}. Sisa stok: ${sisaStokToko}`);
                 } catch (err) {
                     console.error('   ❌ Error transaksi kasir offline:', err.response?.data || err.message);
-                    const detail = err.response?.data?.detail || err.response?.data?.message || err.message;
-                    await sock.sendMessage(from, { text: `❌ *TRANSAKSI OFFLINE GAGAL:* ${detail}` }, { quoted: msg });
+                    if (isSkuNotFoundError(err)) {
+                        const skuErrMsg = await buildSkuNotFoundMessage(sku);
+                        await sock.sendMessage(from, { text: skuErrMsg }, { quoted: msg });
+                    } else {
+                        const detail = err.response?.data?.detail || err.response?.data?.message || err.message;
+                        await sock.sendMessage(from, { text: `❌ *TRANSAKSI OFFLINE GAGAL:* ${detail}` }, { quoted: msg });
+                    }
                 }
                 continue;
             }
@@ -447,7 +680,7 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
             // 3.5 FITUR RESTOCK / TAMBAH STOK (KHUSUS ADMIN)
             // Format: RESTOCK#SKU#Qty
             // ========================================================
-            if (cleanText.startsWith('restock#') || cleanText.startsWith('tambah#') || cleanText.startsWith('kulakan#')) {
+            if (/^(restock|tambah|kulakan)\s*#/.test(cleanText)) {
                 if (!isFromAdmin) {
                     await sock.sendMessage(from, { text: '⚠️ Perintah ini khusus untuk Admin Warung Ibu Beti.' }, { quoted: msg });
                     continue;
@@ -487,7 +720,12 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
                     console.log(`   ✅ [RESTOCK SUKSES] Stok ${sku} bertambah +${qty}. Total: ${barangBaru?.stok}`);
                 } catch (err) {
                     console.error('   ❌ Error restock:', err.response?.data || err.message);
-                    await sock.sendMessage(from, { text: '❌ Gagal restock: ' + (err.response?.data?.detail || err.response?.data?.message || err.message) }, { quoted: msg });
+                    if (isSkuNotFoundError(err)) {
+                        const skuErrMsg = await buildSkuNotFoundMessage(sku);
+                        await sock.sendMessage(from, { text: skuErrMsg }, { quoted: msg });
+                    } else {
+                        await sock.sendMessage(from, { text: '❌ Gagal restock: ' + (err.response?.data?.detail || err.response?.data?.message || err.message) }, { quoted: msg });
+                    }
                 }
                 continue;
             }
@@ -496,7 +734,7 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
             // 3.6 FITUR KURANGI STOK KADALUARSA / RUSAK (KHUSUS ADMIN)
             // Format: KURANGI#SKU#Qty#Alasan (alasan opsional)
             // ========================================================
-            if (cleanText.startsWith('kurangi#') || cleanText.startsWith('kurang#')) {
+            if (/^(kurangi|kurang)\s*#/.test(cleanText)) {
                 if (!isFromAdmin) {
                     await sock.sendMessage(from, { text: '⚠️ Perintah ini khusus untuk Admin Warung Ibu Beti.' }, { quoted: msg });
                     continue;
@@ -541,8 +779,13 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
                     console.log(`   ✅ [KURANGI SUKSES] Stok ${sku} dikurangi -${qty}. Sisa: ${barangBaru?.stok}`);
                 } catch (err) {
                     console.error('   ❌ Error kurangi stok:', err.response?.data || err.message);
-                    const detail = err.response?.data?.detail || err.response?.data?.message || err.message;
-                    await sock.sendMessage(from, { text: `❌ Gagal kurangi stok: ${detail}` }, { quoted: msg });
+                    if (isSkuNotFoundError(err)) {
+                        const skuErrMsg = await buildSkuNotFoundMessage(sku);
+                        await sock.sendMessage(from, { text: skuErrMsg }, { quoted: msg });
+                    } else {
+                        const detail = err.response?.data?.detail || err.response?.data?.message || err.message;
+                        await sock.sendMessage(from, { text: `❌ Gagal kurangi stok: ${detail}` }, { quoted: msg });
+                    }
                 }
                 continue;
             }
@@ -552,17 +795,8 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
             // Cukup balas: "YA", "ACC", "OK", "KIRIM", atau "KONFIRMASI#WA-..."
             // ========================================================
             const isConfirmCmd =
-                cleanText === 'ya' ||
-                cleanText === 'acc' ||
-                cleanText === 'ok' ||
-                cleanText === 'kirim' ||
-                cleanText === 'setuju' ||
-                cleanText === '1' ||
-                cleanText.startsWith('acc ') ||
-                cleanText.startsWith('ya ') ||
-                cleanText.startsWith('konfirmasi ') ||
-                cleanText.startsWith('konfirmasi#') ||
-                cleanText.startsWith('acc#');
+                ['ya', 'acc', 'ok', 'kirim', 'setuju', '1'].includes(cleanText) ||
+                /^(ya|acc|konfirmasi)(\s+|\s*#)/.test(cleanText);
 
             if (isConfirmCmd) {
                 if (!isFromAdmin) {
@@ -570,11 +804,14 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
                     continue;
                 }
 
+                const inCustomerChat = !isGroup && Boolean(msg.key.fromMe) && !isAdminSelfChat(from, adminJid, adminLid);
                 let targetOrder = 'latest';
                 if (cleanText.includes('#')) {
                     targetOrder = text.split('#')[1].trim().toUpperCase();
                 } else if (cleanText.includes(' ')) {
                     targetOrder = text.split(' ')[1].trim().toUpperCase();
+                } else if (inCustomerChat) {
+                    targetOrder = findLatestOrderForChat(orderOrigins, from) || 'latest';
                 }
 
                 try {
@@ -604,7 +841,7 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
                     const adminConfirmMsg =
 `✅ *PESANAN #${orderId} (${nomorPesanan}) RESMI DIKONFIRMASI!*
 
-• Pelanggan : *${customerName}* (+${customerPhone})
+• Pelanggan : *${customerName}* (${formatContactLabel(customerPhone)})
 • Total COD : *Rp ${totalNilai}*
 • Status    : *Dikonfirmasi & Siap Dikirim*
 
@@ -616,7 +853,9 @@ ${ringkasanStok}`;
                     const originInfo = orderOrigins.get(nomorPesanan) || orderOrigins.get(String(orderId));
 
                     // 2. Kirim Notifikasi Pengiriman ke WhatsApp Pembeli Asli (pertahankan JID asli @lid / @s.whatsapp.net)
-                    const fallbackJid = customerPhone ? `${customerPhone.replace(/[^0-9]/g, '')}@s.whatsapp.net` : '';
+                    const fallbackJid = customerPhone && !String(customerPhone).startsWith('lid:')
+                        ? `${customerPhone.replace(/[^0-9]/g, '')}@s.whatsapp.net`
+                        : '';
                     const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
                         ? originInfo.from
                         : (originInfo?.senderJid || fallbackJid);
@@ -656,26 +895,79 @@ Terima kasih telah berbelanja! 🙏`;
                         } catch (_) {}
                     }
                 } catch (err) {
-                    console.error('   ❌ Gagal konfirmasi pesanan:', err.response?.data || err.message);
-                    const detail = err.response?.data?.detail || err.response?.data?.message || err.message;
-                    await sock.sendMessage(from, { text: `❌ *KONFIRMASI GAGAL:* ${detail}` }, { quoted: msg });
+                    const errData = err.response?.data || {};
+                    console.error('   ❌ Gagal konfirmasi pesanan:', errData || err.message);
+
+                    // SKENARIO 2: Jika stok sudah terjual offline (HTTP 422 Stok Tidak Mencukupi), otomatis batalkan pesanan & kirim alasan ke pembeli
+                    if (err.response?.status === 422 && (errData.title === 'Stok Tidak Mencukupi' || errData.stok_tersedia !== undefined)) {
+                        const sisaStok = errData.stok_tersedia !== undefined ? errData.stok_tersedia : 0;
+                        const autoAlasan = `Stok barang tidak mencukupi (tersisa ${sisaStok} unit karena baru saja terjual di toko fisik).`;
+                        const pesananMeta = errData.pesanan || {};
+                        const cancelRef = pesananMeta.nomor_pesanan_wa || targetOrder;
+
+                        if (inCustomerChat) {
+                            await hideAdminCommandMessage(sock, from, msg, true);
+                        }
+
+                        try {
+                            const resAutoTolak = await axios.post(`${API_BASE_URL}/wa/pesanan/${encodeURIComponent(cancelRef)}/tolak`, {
+                                alasan: autoAlasan,
+                            });
+                            const dataBatal = resAutoTolak.data?.data || pesananMeta;
+                            const nomorBatal = dataBatal?.nomor_pesanan_wa || cancelRef;
+                            const namaBatal = dataBatal?.nama_pelanggan || 'Kak';
+                            const phoneBatal = dataBatal?.nomor_telepon;
+                            const idBatal = dataBatal?.id || '';
+                            const originInfo = orderOrigins.get(nomorBatal) || orderOrigins.get(String(idBatal));
+
+                            const buyerCancelText = buildCustomerCancelMessage(namaBatal, nomorBatal, autoAlasan);
+
+                            if (inCustomerChat) {
+                                await sock.sendMessage(from, { text: buyerCancelText });
+                                console.log(`   🚫 [SKENARIO 2 OTOMATIS] Pesanan ${nomorBatal} dibatalkan (422 stok habis) & alasan dikirim ke pembeli; pesan admin disembunyikan.`);
+                            } else {
+                                await sock.sendMessage(from, {
+                                    text: `⚠️ *Stok tidak mencukupi* (sisa ${sisaStok} unit).\nPesanan *${nomorBatal}* otomatis dibatalkan dan pesan alasan sudah dikirim ke pelanggan.`
+                                }, { quoted: msg });
+
+                                const fallbackJid = phoneBatal && !String(phoneBatal).startsWith('lid:')
+                                    ? `${String(phoneBatal).replace(/[^0-9]/g, '')}@s.whatsapp.net`
+                                    : '';
+                                const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
+                                    ? originInfo.from
+                                    : (originInfo?.senderJid || fallbackJid);
+
+                                if (targetCustomerJid) {
+                                    await sock.sendMessage(targetCustomerJid, { text: buyerCancelText });
+                                }
+                            }
+                        } catch (cancelErr) {
+                            console.warn('   ⚠️ Gagal auto-cancel setelah 422:', cancelErr.response?.data || cancelErr.message);
+                            if (!inCustomerChat) {
+                                await sock.sendMessage(from, { text: `❌ *KONFIRMASI GAGAL (STOK KURANG):* ${errData.detail || err.message}` }, { quoted: msg });
+                            }
+                        }
+                        continue;
+                    }
+
+                    const detail = errData.detail || errData.message || err.message;
+                    if (inCustomerChat) {
+                        await hideAdminCommandMessage(sock, from, msg, true);
+                    } else {
+                        await sock.sendMessage(from, { text: `❌ *KONFIRMASI GAGAL:* ${detail}` }, { quoted: msg });
+                    }
                 }
                 continue;
             }
 
             // ========================================================
-            // 5. TOLAK PESANAN ONLINE OLEH ADMIN
-            // Cukup balas: "TOLAK", "BATAL", atau "TOLAK#WA-..."
+            // 5. TOLAK PESANAN ONLINE OLEH ADMIN (SKENARIO 1)
+            // Cukup balas "TOLAK" (pesan tolak disembunyikan di chat pelanggan + alasan otomatis terkirim)
+            // Mendukung juga "TOLAK#Alasan" atau "TOLAK#WA-XXXXX#Alasan"
             // ========================================================
             const isRejectCmd =
-                cleanText === 'tolak' ||
-                cleanText === 'batal' ||
-                cleanText === 'reject' ||
-                cleanText === '0' ||
-                cleanText.startsWith('tolak ') ||
-                cleanText.startsWith('batal ') ||
-                cleanText.startsWith('tolak#') ||
-                cleanText.startsWith('batal#');
+                ['tolak', 'batal', 'reject', '0'].includes(cleanText) ||
+                /^(tolak|batal|reject)(\s+|\s*#)/.test(cleanText);
 
             if (isRejectCmd) {
                 if (!isFromAdmin) {
@@ -683,35 +975,60 @@ Terima kasih telah berbelanja! 🙏`;
                     continue;
                 }
 
-                let targetOrder = 'latest';
-                if (cleanText.includes('#')) {
-                    targetOrder = text.split('#')[1].trim().toUpperCase();
-                } else if (cleanText.includes(' ')) {
-                    targetOrder = text.split(' ')[1].trim().toUpperCase();
+                const inCustomerChat = !isGroup && Boolean(msg.key.fromMe) && !isAdminSelfChat(from, adminJid, adminLid);
+                const parsedTolak = parseTolakCommand(text);
+                let targetOrder = parsedTolak.targetOrder;
+                if (targetOrder === 'latest' && inCustomerChat) {
+                    targetOrder = findLatestOrderForChat(orderOrigins, from) || 'latest';
+                }
+
+                // Sembunyikan pesan raw "tolak" di chat pelanggan jika Admin mengetiknya langsung di room chat pembeli
+                if (inCustomerChat) {
+                    await hideAdminCommandMessage(sock, from, msg, true);
                 }
 
                 try {
-                    const resTolak = await axios.post(`${API_BASE_URL}/wa/pesanan/${encodeURIComponent(targetOrder)}/tolak`);
+                    const resTolak = await axios.post(`${API_BASE_URL}/wa/pesanan/${encodeURIComponent(targetOrder)}/tolak`, {
+                        alasan: parsedTolak.alasan,
+                    });
                     const dataPesanan = resTolak.data?.data;
+                    const alasanFinal = resTolak.data?.alasan || parsedTolak.alasan;
                     const nomorPesanan = dataPesanan?.nomor_pesanan_wa || targetOrder;
                     const orderId = dataPesanan?.id || '';
+                    const customerName = dataPesanan?.nama_pelanggan || 'Kak';
                     const customerPhone = dataPesanan?.nomor_telepon;
                     const originInfo = orderOrigins.get(nomorPesanan) || orderOrigins.get(String(orderId));
 
-                    await sock.sendMessage(from, { text: `🚫 Pesanan *${nomorPesanan}* berhasil ditolak/dibatalkan.` }, { quoted: msg });
+                    const buyerCancelMsg = buildCustomerCancelMessage(customerName, nomorPesanan, alasanFinal);
 
-                    const fallbackJid = customerPhone ? `${customerPhone.replace(/[^0-9]/g, '')}@s.whatsapp.net` : '';
-                    const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
-                        ? originInfo.from
-                        : (originInfo?.senderJid || fallbackJid);
+                    if (inCustomerChat) {
+                        // Di room chat pembeli: kirim HANYA alasan resmi yang ramah (tanpa teks admin "TOLAK" / balasan internal)
+                        await sock.sendMessage(from, { text: buyerCancelMsg });
+                        console.log(`   🚫 [SKENARIO 1] Pesanan ${nomorPesanan} dibatalkan; pesan 'tolak' disembunyikan & alasan otomatis dikirim ke pembeli.`);
+                    } else {
+                        await sock.sendMessage(from, {
+                            text: `🚫 Pesanan *${nomorPesanan}* berhasil dibatalkan.\n📌 Alasan terkirim ke pelanggan: _${alasanFinal}_`
+                        }, { quoted: msg });
 
-                    if (targetCustomerJid) {
-                        await sock.sendMessage(targetCustomerJid, {
-                            text: `Mohon maaf Kak, pesanan Anda *${nomorPesanan}* belum dapat kami penuhi saat ini dan telah dibatalkan oleh Admin Warung Ibu Beti.`
-                        });
+                        const fallbackJid = customerPhone && !String(customerPhone).startsWith('lid:')
+                            ? `${String(customerPhone).replace(/[^0-9]/g, '')}@s.whatsapp.net`
+                            : '';
+                        const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
+                            ? originInfo.from
+                            : (originInfo?.senderJid || fallbackJid);
+
+                        if (targetCustomerJid) {
+                            await sock.sendMessage(targetCustomerJid, { text: buyerCancelMsg });
+                            console.log(`   📲 Alasan pembatalan ${nomorPesanan} dikirim ke WhatsApp pelanggan (${targetCustomerJid})`);
+                        }
                     }
                 } catch (err) {
-                    await sock.sendMessage(from, { text: '❌ Gagal membatalkan: ' + (err.response?.data?.message || err.message) }, { quoted: msg });
+                    const errMsg = err.response?.data?.message || err.message;
+                    if (!inCustomerChat) {
+                        await sock.sendMessage(from, { text: '❌ Gagal membatalkan: ' + errMsg }, { quoted: msg });
+                    } else {
+                        console.warn('   ⚠️ Gagal membatalkan pesanan dari chat pelanggan:', errMsg);
+                    }
                 }
                 continue;
             }
@@ -720,7 +1037,7 @@ Terima kasih telah berbelanja! 🙏`;
             // 6. PEMESANAN ONLINE DARI PELANGGAN
             // Format: PESAN#Nama#Alamat#SKU#Qty
             // ========================================================
-            if (cleanText.startsWith('pesan#') || cleanText.startsWith('order#')) {
+            if (/^(pesan|order)\s*#/.test(cleanText)) {
                 if (!isGroup && !msg.key.fromMe) {
                     welcomedUsers.set(from, Date.now());
                 }
@@ -751,9 +1068,14 @@ _(Ketik *menu* untuk melihat seluruh kode SKU & harga barang yang tersedia)_`;
                 }
 
                 console.log(`   ⏳ Meneruskan pesanan awal ke API (${API_BASE_URL}/wa/pesanan)...`);
+                let resData = null;
+                let nomorPesanan = '';
+                let orderId = '';
+                let totalNilai = '-';
+
                 try {
                     const payload = {
-                        nomor_telepon: senderNumber,
+                        nomor_telepon: senderInfo.storedPhone,
                         nama_pelanggan: nama,
                         alamat_antar: alamat,
                         metode_bayar: 'tunai',
@@ -763,14 +1085,17 @@ _(Ketik *menu* untuk melihat seluruh kode SKU & harga barang yang tersedia)_`;
                     };
 
                     const response = await axios.post(`${API_BASE_URL}/wa/pesanan`, payload, {
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                        },
                         timeout: 5000
                     });
 
-                    const resData = response.data?.data;
-                    const nomorPesanan = resData?.nomor_pesanan_wa || 'WA-' + Date.now();
-                    const orderId = resData?.id || '';
-                    const totalNilai = resData?.total_nilai ? Number(resData.total_nilai).toLocaleString('id-ID') : '-';
+                    resData = response.data?.data;
+                    nomorPesanan = resData?.nomor_pesanan_wa || 'WA-' + Date.now();
+                    orderId = resData?.id || '';
+                    totalNilai = resData?.total_nilai ? Number(resData.total_nilai).toLocaleString('id-ID') : '-';
 
                     // 1. Kirim Respons ke Pembeli (Status: Menunggu Konfirmasi, Stok Belum Terpotong)
                     const pembeliMsg =
@@ -789,39 +1114,17 @@ _(Ketik *menu* untuk melihat seluruh kode SKU & harga barang yang tersedia)_`;
                     await sock.sendMessage(from, { text: pembeliMsg, mentions: isGroup ? [senderJid] : [] }, { quoted: msg });
                     console.log(`   ✅ Pesanan #${orderId} (${nomorPesanan}) dicatat pending. Menunggu konfirmasi admin.`);
 
-                    // Catat asal chat pesanan untuk pengiriman notifikasi grup saat dikonfirmasi
-                    orderOrigins.set(nomorPesanan, { from, senderJid, pushName, isGroup });
-                    if (orderId) orderOrigins.set(String(orderId), { from, senderJid, pushName, isGroup });
-
-                    // 2. Kirim Notifikasi Tiket Persetujuan ke Chat Pribadi Admin
-                    if (adminJid) {
-                        const adminAlertMsg =
-`🔔 *ADA PESANAN ONLINE BARU!*
-
-📋 *Rincian Pesanan:*
-• Antrean: *#${orderId}* (${nomorPesanan})
-• Pembeli: *${nama}* (+${senderNumber})
-• Alamat : *${alamat}*
-• Barang : *${sku}* (${qty} unit)
-• Total  : *Rp ${totalNilai} (COD)*
-
-⚠️ _Stok online BELUM terpotong sampai Anda setujui._
-
-👉 *CARA KONFIRMASI (SANGAT MUDAH):*
-Cukup balas chat ini:
-Ketik: *YA* atau *ACC*
-_(Untuk langsung setujui pesanan ini & potong stok di web)_
-
-Atau ketik: *TOLAK* (untuk membatalkan)`;
-
-                        await sock.sendMessage(adminJid, { text: adminAlertMsg });
-                        console.log(`   🔔 Notifikasi persetujuan pesanan #${orderId} terkirim ke WhatsApp Admin (+${adminPhone})`);
-                    }
+                    // Catat asal chat pesanan untuk pengiriman notifikasi saat dikonfirmasi/ditolak
+                    orderOrigins.set(nomorPesanan, { nomorPesanan, from, senderJid, pushName, isGroup });
+                    if (orderId) orderOrigins.set(String(orderId), { nomorPesanan, from, senderJid, pushName, isGroup });
                 } catch (err) {
                     console.error('   ❌ Error posting pesanan:', err.response?.data || err.message);
 
-                    if (err.response?.status === 422) {
-                        const errData = err.response.data;
+                    const errData = err.response?.data || {};
+                    if (isSkuNotFoundError(err)) {
+                        const skuErrMsg = await buildSkuNotFoundMessage(sku);
+                        await sock.sendMessage(from, { text: skuErrMsg }, { quoted: msg });
+                    } else if (err.response?.status === 422 && (errData.title === 'Stok Tidak Mencukupi' || errData.stok_tersedia !== undefined)) {
                         const sisaStok = errData.stok_tersedia !== undefined ? errData.stok_tersedia : 0;
                         const tolakMsg =
 `❌ *PESANAN DITOLAK: STOK TIDAK MENCUKUPI!*
@@ -833,13 +1136,51 @@ Mohon maaf, stok barang yang Anda pesan tidak mencukupi atau sudah habis terjual
 💡 _Silakan kurangi jumlah pesanan Anda atau ketik *menu* untuk melihat semua barang dan sisa stok terkini._`;
                         await sock.sendMessage(from, { text: tolakMsg }, { quoted: msg });
                     } else {
-                        const detail = err.response?.data?.message || err.message;
+                        const detail = errData.detail || errData.message || err.message;
                         const gagalMsg =
 `❌ *PESANAN GAGAL DIPROSES*
 
 Kendala: _${detail}_
 Ketik *menu* atau *stok* untuk melihat kode SKU barang yang benar.`;
                         await sock.sendMessage(from, { text: gagalMsg }, { quoted: msg });
+                    }
+                    continue;
+                }
+
+                // 2. Kirim Notifikasi Tiket Persetujuan ke Chat Pribadi Admin (terpisah agar gagal kirim notif tidak membatalkan respons sukses pembeli)
+                if (adminJid || adminLid) {
+                    const adminAlertMsg =
+`🔔 *ADA PESANAN ONLINE BARU!*
+
+📋 *Rincian Pesanan:*
+• Antrean: *#${orderId}* (${nomorPesanan})
+• Pembeli: *${nama}* (${senderInfo.displayContact})
+• Alamat : *${alamat}*
+• Barang : *${sku}* (${qty} unit)
+• Total  : *Rp ${totalNilai} (COD)*
+
+⚠️ _Stok online BELUM terpotong sampai Anda setujui._
+
+👉 *CARA KONFIRMASI (SANGAT MUDAH):*
+Balas dengan mengetik: *YA* atau *KONFIRMASI#${nomorPesanan}*
+_(Untuk menyetujui pesanan & memotong stok di web)_
+
+Atau ketik: *TOLAK#${nomorPesanan}* (untuk membatalkan)`;
+
+                    const targetAdminJids = [adminJid, adminLid].filter((jid) => jid && jid !== from);
+                    let notifSent = false;
+                    for (const targetAdmin of targetAdminJids) {
+                        try {
+                            await sock.sendMessage(targetAdmin, { text: adminAlertMsg });
+                            console.log(`   🔔 Notifikasi persetujuan pesanan #${orderId} terkirim ke WhatsApp Admin (${targetAdmin})`);
+                            notifSent = true;
+                            break;
+                        } catch (notifyErr) {
+                            console.warn(`   ⚠️ Gagal kirim notifikasi admin ke ${targetAdmin}:`, notifyErr?.message || notifyErr);
+                        }
+                    }
+                    if (!notifSent && !isFromAdmin) {
+                        console.warn(`   ⚠️ Notifikasi admin tidak terkirim otomatis. Pesanan #${orderId} tetap menunggu konfirmasi via *YA* / *KONFIRMASI#${nomorPesanan}*.`);
                     }
                 }
                 continue;

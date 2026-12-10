@@ -23,4 +23,13 @@ class KirimPesananWaRequest extends FormRequest
             'items.*.qty' => ['required', 'integer', 'min:1'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'items.*.sku.exists' => 'Kode SKU barang tidak ditemukan di katalog Warung Ibu Beti.',
+            'items.*.sku.required' => 'Kode SKU barang wajib diisi.',
+            'items.*.qty.min' => 'Jumlah barang minimal 1.',
+        ];
+    }
 }

@@ -10,6 +10,7 @@ use App\Models\Barang;
 use App\Models\OutboxKirim;
 use App\Models\PesananWa;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -141,11 +142,17 @@ class BotWhatsAppController extends Controller
                 'detail' => $e->getMessage(),
                 'sku' => $e->sku,
                 'stok_tersedia' => $e->stokTersedia,
+                'pesanan' => [
+                    'id' => $pesanan->id,
+                    'nomor_pesanan_wa' => $pesanan->nomor_pesanan_wa,
+                    'nama_pelanggan' => $pesanan->nama_pelanggan,
+                    'nomor_telepon' => $pesanan->nomor_telepon,
+                ],
             ], 422);
         }
     }
 
-    public function tolak(string $nomor): JsonResponse
+    public function tolak(Request $request, string $nomor): JsonResponse
     {
         $query = PesananWa::query();
         if (in_array(strtolower($nomor), ['latest', 'terbaru', 'terakhir', 'tolak', 'batal'])) {
@@ -161,12 +168,16 @@ class BotWhatsAppController extends Controller
         } else {
             $pesanan = $query->where('nomor_pesanan_wa', $nomor)->firstOrFail();
         }
+        $alasanInput = trim((string) $request->input('alasan', ''));
+        $alasan = $alasanInput !== '' ? $alasanInput : 'Stok barang baru saja habis terjual di toko fisik.';
+
         $pesanan->status = 'dibatalkan';
         $pesanan->save();
 
         return response()->json([
             'status' => 'success',
             'message' => "Pesanan {$nomor} berhasil ditolak/dibatalkan.",
+            'alasan' => $alasan,
             'data' => $pesanan,
         ]);
     }

@@ -21,7 +21,7 @@
 3. **Kontrak API (OpenAPI 3.1):** [`openapi.yaml`](./openapi.yaml) & Rute Aktif Laravel: [`routes/api.php`](./routes/api.php)
 4. **Kontrak Event Asinkron RabbitMQ:** [`KONTRAK_EVENT.md`](./KONTRAK_EVENT.md)
 5. **Panduan Live Demo Checkpoint 2:** [`LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt`](./LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt)
-6. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (29 test case, 105 assertions)
+6. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (32 test case, 124 assertions)
 
 > Catatan: File presentasi (`.pptx`), dokumen/laporan hasil generate (`.pdf`/`.docx`), skrip generator (`.py`), folder `wa-bot/node_modules/`, dan sesi login WhatsApp pribadi (`wa-bot/auth_info_baileys/`) sengaja dikecualikan di `.gitignore` agar repositori tetap bersih dan aman.
 
@@ -153,7 +153,7 @@ Seeder otomatis membuat:
 ```bash
 ./vendor/bin/sail artisan test --compact
 ```
-Hasil terverifikasi: **29 tests passed (105 assertions)**.
+Hasil terverifikasi: **32 tests passed (124 assertions)**.
 
 Audit kontrak OpenAPI 3.1:
 ```bash
@@ -196,23 +196,41 @@ Pelanggan tidak perlu menghafal format bot:
 
 ### D. Daftar Lengkap Perintah Chat WhatsApp
 
+> **Bebas Huruf Besar/Kecil:** Semua perintah dan kode SKU di bot bersifat *case-insensitive*. Mengetik `tolak`, `Tolak`, `TOLAK`, `ya`, `YA`, `menu`, `stok`, atau `pesan#...#brs-prem-5kg#2` semuanya tetap dikenali otomatis.
+
 #### 1. Perintah Pelanggan & Umum (Pribadi / Grup)
 | Perintah | Fungsi & Dampak ke Sistem | Contoh |
 | :--- | :--- | :--- |
 | `menu`, `halo`, `hi`, `katalog`, `harga`, `daftar`, `list`, `start`, `mulai`, `bantuan` | Mengambil seluruh katalog barang real-time dari Web beserta harga, SKU, sisa stok, dan format pesan | `menu` |
 | `stok`, `cek stok`, `!stok` | Menampilkan daftar sisa stok terkini dari database Web (`HABIS (0)` jika stok kosong) | `stok` |
-| `PESAN#Nama#Alamat#SKU#Qty` (atau `ORDER#...`) | Membuat pesanan online baru berstatus `pending` (`HTTP 202 Accepted` + masuk Outbox) dan mengirim notifikasi persetujuan ke chat Admin. **Stok belum dipotong sebelum Admin menyetujui.** | `PESAN#Ibu Siti#Jl. Melati 5#BRS-PREM-5KG#2` |
+| `PESAN#Nama#Alamat#SKU#Qty` (atau `order#...`) | Membuat pesanan online baru berstatus `pending` (`HTTP 202 Accepted` + masuk Outbox). Jika SKU salah ketik, bot membalas **"KODE SKU TIDAK DITEMUKAN"** lengkap dengan daftar SKU valid. **Stok belum dipotong sebelum Admin menyetujui.** | `pesan#Ibu Siti#Jl. Melati 5#brs-prem-5kg#2` |
 
 #### 2. Perintah Khusus Admin Toko (Nomor WA yang Terhubung / Chat ke Diri Sendiri)
 | Perintah | Cara Kerja & Dampak Sinkronisasi ke Web | Contoh |
 | :--- | :--- | :--- |
-| `RESTOCK#SKU#Qty` (bisa juga `TAMBAH#...` atau `KULAKAN#...`) | Memanggil `PATCH /api/v1/barang/{sku}/restock`. **Menambah stok barang di database**, langsung terlihat di katalog Web POS & Kelola Inventori Admin. | `RESTOCK#BRS-PREM-5KG#50` |
-| `KURANGI#SKU#Qty#Alasan` (bisa juga `KURANG#...`; alasan opsional) | Memanggil `PATCH /api/v1/barang/{sku}/kurangi-stok`. **Mengurangi stok karena barang kadaluarsa, pecah, atau rusak** tanpa membuat catatan penjualan kasir. | `KURANGI#TLR-AYM-1KG#2#Kadaluarsa` |
-| `OFFLINE#SKU#Qty` (bisa juga `KASIR#...`) | Memanggil `POST /api/v1/kasir/transaksi` metode tunai. **Mencatat penjualan kasir langsung dari WA**, memotong stok dengan `lockForUpdate()`, dan otomatis muncul di tab **Buku Transaksi Web**. | `OFFLINE#BRS-PREM-5KG#1` |
-| `YA`, `ACC`, `OK`, `KIRIM`, `SETUJU`, `1`, atau `KONFIRMASI#WA-XXXXX` | Memanggil `POST /api/v1/wa/pesanan/{target}/konfirmasi` (default pesanan pending terbaru jika tanpa nomor). **Menyetujui pesanan online, memotong stok di Web**, membalas rincian sisa stok terbaru ke Admin, dan mengirim chat konfirmasi ke WA pembeli. | `YA` atau `KONFIRMASI#WA-ABC123` |
-| `TOLAK`, `BATAL`, `REJECT`, `0`, atau `TOLAK#WA-XXXXX` | Memanggil `POST /api/v1/wa/pesanan/{target}/tolak`. Membatalkan pesanan `pending` tanpa memotong stok dan mengabarkan pembatalan ke pembeli. | `TOLAK` atau `TOLAK#WA-ABC123` |
+| `RESTOCK#SKU#Qty` (bisa juga `tambah#...` atau `kulakan#...`) | Memanggil `PATCH /api/v1/barang/{sku}/restock`. **Menambah stok barang di database**, langsung terlihat di katalog Web POS & Kelola Inventori Admin. | `restock#BRS-PREM-5KG#50` |
+| `KURANGI#SKU#Qty#Alasan` (bisa juga `kurang#...`; alasan opsional) | Memanggil `PATCH /api/v1/barang/{sku}/kurangi-stok`. **Mengurangi stok karena barang kadaluarsa, pecah, atau rusak** tanpa membuat catatan penjualan kasir. | `kurangi#TLR-AYM-1KG#2#Kadaluarsa` |
+| `OFFLINE#SKU#Qty` (bisa juga `kasir#...`) | Memanggil `POST /api/v1/kasir/transaksi` metode tunai. **Mencatat penjualan kasir langsung dari WA**, memotong stok dengan `lockForUpdate()`, dan otomatis muncul di tab **Buku Transaksi Web**. | `offline#BRS-PREM-5KG#1` |
+| `ya`, `acc`, `ok`, `kirim`, `setuju`, `1`, atau `konfirmasi#WA-XXXXX` | Memanggil `POST /api/v1/wa/pesanan/{target}/konfirmasi`. **Menyetujui pesanan online, memotong stok di Web**, membalas rincian sisa stok terbaru ke Admin, dan mengirim chat konfirmasi ke WA pembeli. Bila stok ternyata kurang (sudah terjual offline), bot otomatis beralih ke **Skenario 2** di bawah. | `ya` atau `konfirmasi#WA-ABC123` |
+| `tolak`, `batal`, `reject`, `0`, `tolak#Alasan`, atau `tolak#WA-XXXXX#Alasan` | Memanggil `POST /api/v1/wa/pesanan/{target}/tolak`. Membatalkan pesanan `pending` tanpa memotong stok dan mengirim pesan penolakan resmi beserta alasan ke pembeli (**Skenario 1**). | `tolak` atau `tolak#Stok habis di warung` |
 
-### E. Variabel Lingkungan Opsional Bot (`wa-bot/index.js`)
+### E. Penanganan Stok Habis di Toko Fisik (2 Skenario Penolakan & Auto-Hide `tolak`)
+Jika ada pembeli memesan barang lewat WA (misal `5` beras) namun stok di rak ternyata sudah habis dibeli pelanggan langsung di warung:
+
+1. **Skenario 1: Admin Cukup Kirim `tolak` (Pesan `tolak` Otomatis Disembunyikan di Pelanggan)**
+   - Saat Admin mengetik `tolak` (huruf kecil maupun besar, atau `tolak#Alasan khusus`) langsung di room chat pelanggan:
+     - Bot langsung **menghapus/menyembunyikan pesan mentah `tolak` milik Admin** dari chat pelanggan (`delete for everyone`).
+     - Pesanan dibatalkan di server tanpa memotong stok.
+     - Bot otomatis mengirim pesan sopan ke pelanggan berisi alasannya (default: *"Stok barang pesanan Anda baru saja habis terjual di toko fisik."*), sehingga pelanggan hanya melihat pemberitahuan resmi, bukan perintah `tolak`.
+   - Setelah itu, Admin bisa mencatat penjualan fisik warung lewat Web Kasir POS atau `offline#BRS-PREM-5KG#5` agar angka stok kembali sinkron.
+
+2. **Skenario 2: Penjualan Offline Sudah Dicatat di Web POS, Lalu Admin Terlanjur Ketik `ya`**
+   - Saat Admin mengetik `ya` / `acc`, server mengunci baris stok (`lockForUpdate()`) dan mendeteksi sisa stok kurang (`HTTP 422 Stok Tidak Mencukupi`).
+   - Bot otomatis **menyembunyikan pesan `ya` di chat pelanggan**, **membatalkan pesanan di database**, lalu mengirim alasan otomatis sesuai sisa stok aktual (misal *"Stok barang tidak mencukupi (tersisa 2 unit karena baru saja terjual di toko fisik)."*).
+
+> **Catatan Kontak & Privasi WA (`@lid`):** Bot memprioritaskan nomor telepon asli pengirim (`+628...`) lewat `senderPn`/`participantPn`. Jika perangkat pengirim menggunakan WhatsApp Privacy Linked ID (`@lid`), bot menampilkan `ID WA: ...` agar tidak tampil sebagai kode negara palsu, sambil tetap membalas ke room chat pembeli dengan normal.
+
+### F. Variabel Lingkungan Opsional Bot (`wa-bot/index.js`)
 | Variabel | Default | Fungsi |
 | :--- | :--- | :--- |
 | `API_BASE_URL` | `http://127.0.0.1/api/v1` (dalam Docker) / `http://127.0.0.1:8090/api/v1` (di host) | Alamat backend REST API Laravel |
@@ -220,7 +238,7 @@ Pelanggan tidak perlu menghafal format bot:
 | `BOT_API_PASSWORD` | `password123` | Password akun API bot |
 | `SESSION_NAME` | `auth_info_baileys` | Nama folder penyimpanan sesi login Baileys di dalam `wa-bot/` |
 
-### F. Troubleshooting Error Bot WA
+### G. Troubleshooting Error Bot WA
 1. **Error `Koneksi WhatsApp terputus. Alasan: Connection Failure` / `Anda telah logout`:**
    - **Penyebab:** Folder sesi lama `wa-bot/auth_info_baileys/` sudah tidak valid atau perangkat dicabut dari menu **Perangkat Tertaut** di HP.
    - **Solusi:** Hapus folder sesi lama lalu jalankan ulang bot untuk memindai QR Code baru:
