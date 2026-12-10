@@ -18,12 +18,17 @@ use Illuminate\Support\Str;
  */
 class CatatTransaksiKasirAction
 {
+    public function __construct(
+        public BatalkanPesananWaStokHabisAction $batalkanPesananWaAction
+    ) {}
+
     public function execute(array $data): TransaksiKasir
     {
         return DB::transaction(function () use ($data) {
             $nomorTransaksi = 'TRX-'.date('Ymd').'-'.strtoupper(Str::random(5));
             $totalBelanja = 0;
             $itemsToInsert = [];
+            $barangIdsTerdampak = [];
 
             foreach ($data['items'] as $itemInput) {
                 // Shared Database: Mengunci row barang langsung untuk menjaga konsistensi ACID
@@ -40,6 +45,7 @@ class CatatTransaksiKasirAction
 
                 // Potong stok langsung di database bersama (Shared Database real-time)
                 $barang->decrement('stok', $itemInput['qty']);
+                $barangIdsTerdampak[] = $barang->id;
 
                 $subtotal = $itemInput['qty'] * $barang->harga_jual;
                 $totalBelanja += $subtotal;
@@ -87,6 +93,11 @@ class CatatTransaksiKasirAction
                 'qr_string' => ($data['metode_bayar'] ?? 'tunai') === 'qris' ? '00020101021226...WARUNG-BETI-QRIS' : null,
                 'status' => 'sukses',
             ]);
+
+            $this->batalkanPesananWaAction->executeUntukBarangIds(
+                $barangIdsTerdampak,
+                'terjual di toko fisik (Kasir POS)'
+            );
 
             return $transaksi->load(['items', 'pembayaran']);
         });

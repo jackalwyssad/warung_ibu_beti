@@ -51,6 +51,10 @@ Route::prefix('v1')->group(function () {
             Route::patch('/barang/{sku}/kurangi-stok', [BarangController::class, 'kurangiStok']);
             Route::delete('/barang/{sku}', [BarangController::class, 'destroy']);
 
+            // Antrean Notifikasi Pembatalan Otomatis Bot WA
+            Route::get('/wa/notifikasi-batal', [BotWhatsAppController::class, 'notifikasiBatal']);
+            Route::post('/wa/notifikasi-batal/{id}/terkirim', [BotWhatsAppController::class, 'tandaiNotifikasiTerkirim']);
+
             // Supplier & Kulakan
             Route::get('/suppliers', [SupplierController::class, 'index']);
             Route::post('/suppliers', [SupplierController::class, 'store']);

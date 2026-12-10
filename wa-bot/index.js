@@ -273,6 +273,20 @@ function formatContactLabel(rawPhone) {
 }
 
 /**
+ * Membangun JID WhatsApp fallback dari nomor_telepon tersimpan (termasuk format lid:xxxx).
+ */
+function buildFallbackCustomerJid(rawPhone) {
+    if (!rawPhone) return '';
+    const s = String(rawPhone).trim();
+    if (s.startsWith('lid:')) {
+        const lidDigits = s.slice(4).replace(/[^0-9]/g, '');
+        return lidDigits ? `${lidDigits}@lid` : '';
+    }
+    const digits = s.replace(/[^0-9]/g, '');
+    return digits ? `${digits}@s.whatsapp.net` : '';
+}
+
+/**
  * Mengecek apakah error API berasal dari SKU yang tidak ditemukan di database barang.
  */
 function isSkuNotFoundError(err) {
@@ -429,6 +443,9 @@ async function connectToWhatsApp() {
     let adminPhone = '';
     let adminJid = '';
     let adminLid = '';
+    let isSocketOpen = false;
+    let autoCancelTimer = null;
+    let isPollingAutoCancel = false;
     // Simpan riwayat asal chat pesanan (apakah dari grup atau chat pribadi)
     const orderOrigins = new Map();
     // Peta @lid -> nomor telepon asli saat WhatsApp membagikan nomor pengirim
@@ -436,6 +453,59 @@ async function connectToWhatsApp() {
     // Simpan riwayat pelanggan pribadi yang sudah pernah disambut (cooldown 6 jam)
     const welcomedUsers = new Map();
     const WELCOME_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+    async function pollAutoCancelledOrders() {
+        if (!isSocketOpen || isPollingAutoCancel) return;
+        isPollingAutoCancel = true;
+
+        try {
+            const res = await apiRequest('get', '/wa/notifikasi-batal');
+            const list = Array.isArray(res.data?.data) ? res.data.data : [];
+
+            for (const notif of list) {
+                const payload = notif?.payload || {};
+                const nomorPesanan = payload.nomor_pesanan_wa || '-';
+                const orderId = payload.pesanan_wa_id ? String(payload.pesanan_wa_id) : '';
+                const namaPelanggan = payload.nama_pelanggan || 'Kak';
+                const alasan = payload.alasan || DEFAULT_TOLAK_REASON;
+                const originInfo = orderOrigins.get(nomorPesanan) || (orderId ? orderOrigins.get(orderId) : null);
+
+                const fallbackJid = buildFallbackCustomerJid(payload.nomor_telepon);
+                const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
+                    ? originInfo.from
+                    : (originInfo?.senderJid || fallbackJid);
+
+                if (targetCustomerJid) {
+                    const cancelMsg = buildCustomerCancelMessage(namaPelanggan, nomorPesanan, alasan);
+                    try {
+                        if (originInfo?.isGroup && originInfo?.from) {
+                            await sock.sendMessage(originInfo.from, {
+                                text: `${cancelMsg}\n_(@${originInfo.senderJid.replace(/@.+/, '')})_`,
+                                mentions: [originInfo.senderJid],
+                            });
+                        } else {
+                            await sock.sendMessage(targetCustomerJid, { text: cancelMsg });
+                        }
+                        console.log(`   🚫 [AUTO-TOLAK STOK HABIS] Pesanan ${nomorPesanan} otomatis dibatalkan & pemberitahuan terkirim ke ${targetCustomerJid}`);
+                    } catch (sendErr) {
+                        console.warn(`   ⚠️ Gagal kirim notifikasi auto-tolak ${nomorPesanan}:`, sendErr?.message || sendErr);
+                    }
+                }
+
+                try {
+                    await apiRequest('post', `/wa/notifikasi-batal/${notif.id}/terkirim`);
+                } catch (ackErr) {
+                    console.warn(`   ⚠️ Gagal menandai notifikasi auto-tolak #${notif.id} terkirim:`, ackErr?.message || ackErr);
+                }
+            }
+        } catch (err) {
+            if (err?.response?.status !== 401) {
+                console.warn('   ⚠️ Gagal polling notifikasi pembatalan otomatis:', err?.message || err);
+            }
+        } finally {
+            isPollingAutoCancel = false;
+        }
+    }
 
     sock.ev.on('chats.phoneNumberShare', ({ lid, jid }) => {
         const phone = extractPhoneDigits(jid);
@@ -473,6 +543,11 @@ async function connectToWhatsApp() {
         }
 
         if (connection === 'close') {
+            isSocketOpen = false;
+            if (autoCancelTimer) {
+                clearInterval(autoCancelTimer);
+                autoCancelTimer = null;
+            }
             const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
             console.log('⚠️ Koneksi WhatsApp terputus. Alasan:', lastDisconnect?.error?.message || 'Unknown');
             if (shouldReconnect) {
@@ -484,9 +559,18 @@ async function connectToWhatsApp() {
                 console.log('   lalu jalankan ulang bot untuk memindai QR Code baru.');
             }
         } else if (connection === 'open') {
+            isSocketOpen = true;
             adminPhone = extractPhoneDigits(jidNormalizedUser(sock.user?.id || ''));
             adminJid = adminPhone ? `${adminPhone}@s.whatsapp.net` : '';
             adminLid = sock.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
+
+            if (autoCancelTimer) {
+                clearInterval(autoCancelTimer);
+            }
+            autoCancelTimer = setInterval(() => {
+                pollAutoCancelledOrders().catch(() => {});
+            }, 3000);
+            pollAutoCancelledOrders().catch(() => {});
 
             console.log('\n============================================================');
             console.log(' 🎉 BOT WHATSAPP WARUNG IBU BETI BERHASIL TERHUBUNG!');
@@ -663,6 +747,7 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
 
                     await sock.sendMessage(from, { text: offlineSuksesMsg }, { quoted: msg });
                     console.log(`   ✅ [OFFLINE SUKSES] Stok ${sku} berkurang ${qty}. Sisa stok: ${sisaStokToko}`);
+                    pollAutoCancelledOrders().catch(() => {});
                 } catch (err) {
                     console.error('   ❌ Error transaksi kasir offline:', err.response?.data || err.message);
                     if (isSkuNotFoundError(err)) {
@@ -777,6 +862,7 @@ Stok web & WhatsApp otomatis berkurang *-${qty} ${satuanToko}* dan nota masuk ke
 
                     await sock.sendMessage(from, { text: kurangMsg }, { quoted: msg });
                     console.log(`   ✅ [KURANGI SUKSES] Stok ${sku} dikurangi -${qty}. Sisa: ${barangBaru?.stok}`);
+                    pollAutoCancelledOrders().catch(() => {});
                 } catch (err) {
                     console.error('   ❌ Error kurangi stok:', err.response?.data || err.message);
                     if (isSkuNotFoundError(err)) {
@@ -853,9 +939,7 @@ ${ringkasanStok}`;
                     const originInfo = orderOrigins.get(nomorPesanan) || orderOrigins.get(String(orderId));
 
                     // 2. Kirim Notifikasi Pengiriman ke WhatsApp Pembeli Asli (pertahankan JID asli @lid / @s.whatsapp.net)
-                    const fallbackJid = customerPhone && !String(customerPhone).startsWith('lid:')
-                        ? `${customerPhone.replace(/[^0-9]/g, '')}@s.whatsapp.net`
-                        : '';
+                    const fallbackJid = buildFallbackCustomerJid(customerPhone);
                     const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
                         ? originInfo.from
                         : (originInfo?.senderJid || fallbackJid);
@@ -930,9 +1014,7 @@ Terima kasih telah berbelanja! 🙏`;
                                     text: `⚠️ *Stok tidak mencukupi* (sisa ${sisaStok} unit).\nPesanan *${nomorBatal}* otomatis dibatalkan dan pesan alasan sudah dikirim ke pelanggan.`
                                 }, { quoted: msg });
 
-                                const fallbackJid = phoneBatal && !String(phoneBatal).startsWith('lid:')
-                                    ? `${String(phoneBatal).replace(/[^0-9]/g, '')}@s.whatsapp.net`
-                                    : '';
+                                const fallbackJid = buildFallbackCustomerJid(phoneBatal);
                                 const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
                                     ? originInfo.from
                                     : (originInfo?.senderJid || fallbackJid);
@@ -1010,9 +1092,7 @@ Terima kasih telah berbelanja! 🙏`;
                             text: `🚫 Pesanan *${nomorPesanan}* berhasil dibatalkan.\n📌 Alasan terkirim ke pelanggan: _${alasanFinal}_`
                         }, { quoted: msg });
 
-                        const fallbackJid = customerPhone && !String(customerPhone).startsWith('lid:')
-                            ? `${String(customerPhone).replace(/[^0-9]/g, '')}@s.whatsapp.net`
-                            : '';
+                        const fallbackJid = buildFallbackCustomerJid(customerPhone);
                         const targetCustomerJid = (!originInfo?.isGroup && originInfo?.from)
                             ? originInfo.from
                             : (originInfo?.senderJid || fallbackJid);

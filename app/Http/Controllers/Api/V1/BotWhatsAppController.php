@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\BatalkanPesananWaStokHabisAction;
 use App\Actions\TerbitkanPesananWaAction;
 use App\Exceptions\StokTidakMencukupiException;
 use App\Http\Controllers\Controller;
@@ -59,7 +60,7 @@ class BotWhatsAppController extends Controller
         ]);
     }
 
-    public function konfirmasi(string $nomor): JsonResponse
+    public function konfirmasi(string $nomor, BatalkanPesananWaStokHabisAction $batalkanPesananWaAction): JsonResponse
     {
         $query = PesananWa::with('items');
         if (in_array(strtolower($nomor), ['latest', 'terbaru', 'terakhir', 'acc', 'ya'])) {
@@ -93,7 +94,9 @@ class BotWhatsAppController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($pesanan) {
+            DB::transaction(function () use ($pesanan, $batalkanPesananWaAction) {
+                $barangIdsTerdampak = [];
+
                 // Kunci & potong stok di database bersama (Shared DB ACID)
                 foreach ($pesanan->items as $item) {
                     $barang = Barang::where('id', $item->barang_id)->lockForUpdate()->firstOrFail();
@@ -108,10 +111,17 @@ class BotWhatsAppController extends Controller
                     }
 
                     $barang->decrement('stok', $item->qty);
+                    $barangIdsTerdampak[] = $barang->id;
                 }
 
                 $pesanan->status = 'diproses';
                 $pesanan->save();
+
+                // Batalkan otomatis pesanan WA pending lain yang tidak lagi kebagian stok
+                $batalkanPesananWaAction->executeUntukBarangIds(
+                    $barangIdsTerdampak,
+                    'terjual pada pesanan lain'
+                );
 
                 // Catat ke Outbox & kirim ke antrean RabbitMQ
                 OutboxKirim::create([
@@ -179,6 +189,46 @@ class BotWhatsAppController extends Controller
             'message' => "Pesanan {$nomor} berhasil ditolak/dibatalkan.",
             'alasan' => $alasan,
             'data' => $pesanan,
+        ]);
+    }
+
+    /**
+     * Daftar notifikasi pembatalan otomatis yang belum dikirim ke WhatsApp pelanggan.
+     */
+    public function notifikasiBatal(): JsonResponse
+    {
+        $notifikasi = OutboxKirim::where('event_type', 'PesananWhatsAppDibatalkanOtomatis')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->filter(function (OutboxKirim $row): bool {
+                return ($row->payload['wa_notified'] ?? false) === false;
+            })
+            ->take(50)
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $notifikasi,
+        ]);
+    }
+
+    /**
+     * Menandai notifikasi pembatalan otomatis sudah dikirim ke WhatsApp pelanggan.
+     */
+    public function tandaiNotifikasiTerkirim(int $id): JsonResponse
+    {
+        $outbox = OutboxKirim::where('event_type', 'PesananWhatsAppDibatalkanOtomatis')
+            ->findOrFail($id);
+
+        $payload = $outbox->payload ?? [];
+        $payload['wa_notified'] = true;
+        $payload['wa_notified_at'] = now()->toIso8601String();
+        $outbox->payload = $payload;
+        $outbox->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Notifikasi pembatalan otomatis ditandai sudah dikirim ke pelanggan.',
         ]);
     }
 }

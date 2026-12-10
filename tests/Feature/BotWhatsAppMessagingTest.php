@@ -208,14 +208,8 @@ class BotWhatsAppMessagingTest extends TestCase
         $pesanRes->assertStatus(202);
         $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
 
-        // 2. Sebelum admin konfirmasi WA, kasir menjual 4 karung secara offline di POS (sisa 2)
-        $this->withToken($admin->createToken('pos')->plainTextToken)
-            ->postJson('/api/v1/kasir/transaksi', [
-                'metode_bayar' => 'tunai',
-                'uang_diterima' => 300000,
-                'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 4]],
-            ])
-            ->assertStatus(201);
+        // 2. Simulasikan stok turun bersamaan tepat sebelum konfirmasi diproses (sisa 2)
+        $barang->update(['stok' => 2]);
 
         // 3. Admin mencoba konfirmasi pesanan WA -> ditolak server 422 dengan sisa stok & data pesanan
         $konfirmRes = $this->postJson("/api/v1/wa/pesanan/{$nomorWa}/konfirmasi");
@@ -232,5 +226,124 @@ class BotWhatsAppMessagingTest extends TestCase
             ->assertJsonPath('data.status', 'dibatalkan');
 
         $this->assertSame(2, $barang->fresh()->stok);
+    }
+
+    public function test_pesanan_wa_pending_otomatis_dibatalkan_saat_stok_habis_dibeli_kasir_web_pos(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@warungbeti.com',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+        $token = $admin->createToken('admin')->plainTextToken;
+
+        $barang = Barang::create([
+            'sku' => 'BRS-PREM-5KG',
+            'nama_barang' => 'Beras Pandan Wangi 5kg',
+            'stok' => 6,
+            'harga_jual' => 75000,
+        ]);
+
+        // 1. Pelanggan A pesan 5 karung (akan tidak cukup setelah penjualan kasir 4 karung -> sisa 2)
+        $pesanBesar = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Budi',
+            'alamat_antar' => 'Jl. Sukabumi',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 5]],
+        ])->assertStatus(202);
+        $nomorBesar = $pesanBesar->json('data.nomor_pesanan_wa');
+
+        // 2. Pelanggan B pesan 2 karung (masih cukup karena sisa 2)
+        $pesanCukup = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08987654321',
+            'nama_pelanggan' => 'Siti',
+            'alamat_antar' => 'Jl. Melati',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 2]],
+        ])->assertStatus(202);
+        $nomorCukup = $pesanCukup->json('data.nomor_pesanan_wa');
+
+        // 3. Kasir Web POS menjual 4 karung offline (sisa stok menjadi 2)
+        $this->withToken($token)
+            ->postJson('/api/v1/kasir/transaksi', [
+                'metode_bayar' => 'tunai',
+                'uang_diterima' => 300000,
+                'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 4]],
+            ])
+            ->assertStatus(201);
+
+        // 4. Pesanan 5 karung otomatis dibatalkan tanpa admin ketik tolak; pesanan 2 karung tetap pending
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorBesar,
+            'status' => 'dibatalkan',
+        ]);
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorCukup,
+            'status' => 'pending',
+        ]);
+
+        // 5. Endpoint antrean notifikasi mengembalikan pesan pembatalan otomatis untuk Budi & bisa ditandai terkirim
+        $notifRes = $this->withToken($token)->getJson('/api/v1/wa/notifikasi-batal');
+        $notifRes->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.payload.nomor_pesanan_wa', $nomorBesar);
+
+        $notifId = $notifRes->json('data.0.id');
+        $this->withToken($token)
+            ->postJson("/api/v1/wa/notifikasi-batal/{$notifId}/terkirim")
+            ->assertStatus(200);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/wa/notifikasi-batal')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'data');
+
+        $this->assertSame(2, $barang->fresh()->stok);
+    }
+
+    public function test_pesanan_wa_pending_otomatis_dibatalkan_saat_admin_mengurangi_stok_kadaluarsa(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@warungbeti.com',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+        $token = $admin->createToken('admin')->plainTextToken;
+
+        Barang::create([
+            'sku' => 'TLR-AYM-1KG',
+            'nama_barang' => 'Telur Ayam 1kg',
+            'stok' => 5,
+            'harga_jual' => 29000,
+        ]);
+
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08111222333',
+            'nama_pelanggan' => 'Andi',
+            'alamat_antar' => 'Jl. Riau',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'TLR-AYM-1KG', 'qty' => 4]],
+        ])->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        // Admin mengurangi stok 3 kg karena pecah/kadaluarsa -> sisa 2 kg < 4 kg
+        $this->withToken($token)
+            ->patchJson('/api/v1/barang/TLR-AYM-1KG/kurangi-stok', [
+                'jumlah' => 3,
+                'alasan' => 'Pecah/Kadaluarsa',
+            ])
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorWa,
+            'status' => 'dibatalkan',
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/wa/notifikasi-batal')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.payload.nomor_pesanan_wa', $nomorWa);
     }
 }

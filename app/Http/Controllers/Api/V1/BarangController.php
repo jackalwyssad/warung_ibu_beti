@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\BatalkanPesananWaStokHabisAction;
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BarangController extends Controller
 {
@@ -82,16 +84,35 @@ class BarangController extends Controller
     /**
      * Mengurangi stok barang karena kadaluarsa, rusak, atau susut fisik.
      */
-    public function kurangiStok(Request $request, string $sku): JsonResponse
+    public function kurangiStok(Request $request, string $sku, BatalkanPesananWaStokHabisAction $batalkanPesananWaAction): JsonResponse
     {
         $data = $request->validate([
             'jumlah' => ['required', 'integer', 'min:1'],
             'alasan' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $barang = Barang::where('sku', $sku)->firstOrFail();
+        $alasan = ! empty($data['alasan']) ? $data['alasan'] : 'kadaluarsa / rusak';
 
-        if ($barang->stok < $data['jumlah']) {
+        $hasil = DB::transaction(function () use ($sku, $data, $alasan, $batalkanPesananWaAction): array {
+            $barang = Barang::where('sku', $sku)->lockForUpdate()->firstOrFail();
+
+            if ($barang->stok < $data['jumlah']) {
+                return ['gagal_stok' => true, 'barang' => $barang];
+            }
+
+            $barang->decrement('stok', (int) $data['jumlah']);
+
+            $batalkanPesananWaAction->executeUntukBarangIds(
+                [$barang->id],
+                "pengurangan stok ({$alasan})"
+            );
+
+            return ['gagal_stok' => false, 'barang' => $barang->fresh()];
+        });
+
+        if ($hasil['gagal_stok']) {
+            $barang = $hasil['barang'];
+
             return response()->json([
                 'type' => 'https://tools.ietf.org/html/rfc9457',
                 'title' => 'Stok Tidak Mencukupi',
@@ -102,13 +123,12 @@ class BarangController extends Controller
             ], 422);
         }
 
-        $barang->decrement('stok', (int) $data['jumlah']);
-        $alasan = ! empty($data['alasan']) ? $data['alasan'] : 'kadaluarsa / rusak';
+        $barang = $hasil['barang'];
 
         return response()->json([
             'status' => 'success',
             'message' => "Stok {$barang->nama_barang} ({$sku}) berhasil dikurangi -{$data['jumlah']} unit (Alasan: {$alasan}).",
-            'data' => $barang->fresh(),
+            'data' => $barang,
         ]);
     }
 
