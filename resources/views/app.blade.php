@@ -268,9 +268,7 @@
                             <input type="text" id="posSearch" oninput="handleFilterSearch(event)" placeholder="Cari nama sembako atau kode SKU..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded text-xs text-slate-900 focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition">
                         </div>
                         <div class="flex items-center space-x-1.5 w-full sm:w-auto overflow-x-auto" id="posCatPills">
-                            <button onclick="setProductCategory('')" class="cat-filter-btn px-3 py-1.5 text-xs font-bold rounded bg-slate-900 text-white transition" data-cat="">Semua</button>
-                            <button onclick="setProductCategory('sembako')" class="cat-filter-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition" data-cat="sembako">Sembako</button>
-                            <button onclick="setProductCategory('makanan')" class="cat-filter-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition" data-cat="makanan">Makanan</button>
+                            <button onclick="setProductCategory('')" class="cat-filter-btn px-3 py-1.5 text-xs font-bold rounded bg-slate-900 text-white transition shrink-0" data-cat="">Semua</button>
                         </div>
                     </div>
 
@@ -464,10 +462,16 @@
                     </h2>
                     <p class="text-xs text-slate-500 mt-0.5">Penambahan pasokan, pembuangan barang kadaluarsa/rusak, dan pendaftaran komoditas baru.</p>
                 </div>
-                <button onclick="showModalTambahBarang()" class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                    <span>Tambah Master Barang</span>
-                </button>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="showKelolaKategoriModal()" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded text-xs font-bold transition flex items-center gap-1.5 shadow-2xs">
+                        <i class="fa-solid fa-tags text-emerald-700" aria-hidden="true"></i>
+                        <span>Kelola Kategori</span>
+                    </button>
+                    <button onclick="showModalTambahBarang()" class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        <span>Tambah Master Barang</span>
+                    </button>
+                </div>
             </div>
 
             <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
@@ -758,10 +762,12 @@
                 <div class="grid grid-cols-2 gap-2">
                     <div>
                         <label for="tbCatInput" class="block font-bold mb-1 text-slate-800">Kategori:</label>
-                        <select id="tbCatInput" class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        <select id="tbCatInput" onchange="handleTbCategoryChange(this.value)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-white">
                             <option value="sembako">Sembako</option>
-                            <option value="makanan">Makanan</option>
                         </select>
+                        <div id="tbNewCatWrapper" class="hidden mt-1.5">
+                            <input type="text" id="tbNewCatInput" maxlength="60" placeholder="Nama kategori baru (misal: Minuman)" class="w-full px-2.5 py-1.5 border border-emerald-500 rounded focus:border-emerald-700 focus:ring-1 focus:ring-emerald-700 text-xs">
+                        </div>
                     </div>
                     <div>
                         <label for="tbUnitInput" class="block font-bold mb-1 text-slate-800">Satuan:</label>
@@ -792,6 +798,44 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- MODAL: KELOLA KATEGORI BARANG (ADMIN ONLY)               -->
+    <!-- ======================================================== -->
+    <div id="kelolaKategoriModal" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="kelolaKategoriTitle">
+        <div class="max-w-md w-full bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xl">
+            <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <div>
+                    <h3 id="kelolaKategoriTitle" class="font-bold text-slate-900 text-sm">Kelola Kategori Barang</h3>
+                    <p class="text-[11px] text-slate-500">Kategori otomatis muncul di Kasir POS, Inventori, dan Bot WhatsApp.</p>
+                </div>
+                <button onclick="closeKelolaKategoriModal()" class="text-slate-500 hover:text-slate-800" aria-label="Tutup">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-4 text-xs">
+                <form id="formTambahKategori" onsubmit="handleFormTambahKategoriSubmit(event)" class="flex gap-2">
+                    <input type="text" id="katNamaInput" required maxlength="60" placeholder="Nama kategori baru (misal: Obat Warung)" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                    <button type="submit" class="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded font-bold transition shrink-0">
+                        + Tambah
+                    </button>
+                </form>
+
+                <div>
+                    <p class="text-[11px] font-bold text-slate-700 mb-2">Daftar Kategori Terdaftar</p>
+                    <div id="kategoriListBody" class="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded">
+                        <div class="p-3 text-center text-slate-500">Memuat kategori...</div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button type="button" onclick="closeKelolaKategoriModal()" class="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-xs font-semibold transition">
+                        Tutup
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -833,6 +877,7 @@
             activeTab: 'pos',
             cart: [],
             catalog: [],
+            categories: [],
             filterCategory: '',
             filterSearch: '',
             payMethod: 'tunai',
@@ -967,6 +1012,7 @@
                 badge.className = 'text-[10px] font-bold uppercase tracking-wide inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300';
             }
 
+            loadCategories({ silent: true });
             switchView('pos');
         }
 
@@ -1001,6 +1047,7 @@
                 const b = document.getElementById('btnTabPos');
                 b.className = 'px-3.5 py-2 rounded text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center gap-2 transition';
                 b.setAttribute('aria-selected', 'true');
+                loadCategories({ silent: true });
                 loadPosCatalog();
             } else if (tab === 'buku') {
                 document.getElementById('bukuSection').classList.remove('hidden');
@@ -1013,6 +1060,7 @@
                 const b = document.getElementById('btnTabInventori');
                 b.className = 'px-3.5 py-2 rounded text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center gap-2 transition';
                 b.setAttribute('aria-selected', 'true');
+                loadCategories({ silent: true });
                 loadInventoriData();
             }
         }
@@ -1114,7 +1162,7 @@
                                 </span>
                             </div>
                             <h3 class="font-bold text-xs text-slate-900 leading-snug line-clamp-2">${item.nama_barang}</h3>
-                            <span class="text-[10px] text-slate-500 capitalize mt-0.5 block">${item.kategori || 'sembako'}</span>
+                            <span class="text-[10px] text-slate-500 mt-0.5 block">${escapeHtml(getCategoryLabel(item.kategori))}</span>
                         </div>
                         <div class="mt-3.5 pt-2.5 border-t border-slate-100 flex justify-between items-center">
                             <span class="text-xs font-black text-slate-900 num-tabular">${formatCurrency(item.harga_jual)}</span>
@@ -1484,7 +1532,7 @@
                 <tr class="hover:bg-slate-50 transition">
                     <td class="p-3 pl-4 font-mono font-bold text-slate-500">${item.sku}</td>
                     <td class="p-3 font-bold text-slate-900">${item.nama_barang}</td>
-                    <td class="p-3 capitalize text-slate-600">${item.kategori || 'sembako'}</td>
+                    <td class="p-3 text-slate-600">${escapeHtml(getCategoryLabel(item.kategori))}</td>
                     <td class="p-3 text-center font-black num-tabular ${item.stok <= 5 ? 'text-rose-700' : 'text-emerald-700'}">
                         ${item.stok} ${item.satuan || ''}
                     </td>
@@ -1597,20 +1645,184 @@
         }
 
         // Tambah Barang Baru
+        function escapeHtml(text) {
+            return String(text ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getCategoryLabel(slug) {
+            const normalized = String(slug || 'sembako').trim().toLowerCase();
+            const found = appState.categories.find(c => String(c.slug).toLowerCase() === normalized);
+            if (found) {
+                return found.nama;
+            }
+            return normalized ? normalized.replace(/-/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()) : 'Sembako';
+        }
+
+        async function loadCategories(options = {}) {
+            const res = await requestApi('/api/v1/kategori', { silent: Boolean(options.silent) });
+            if (res.ok) {
+                appState.categories = Array.isArray(res.data?.data) ? res.data.data : [];
+                renderCategoryUI();
+                if (appState.activeTab === 'pos' && appState.catalog.length > 0) {
+                    renderPosGrid();
+                }
+            }
+        }
+
+        function renderCategoryUI() {
+            const pills = document.getElementById('posCatPills');
+            if (pills) {
+                if (
+                    appState.filterCategory &&
+                    !appState.categories.some(c => c.slug === appState.filterCategory)
+                ) {
+                    appState.filterCategory = '';
+                }
+
+                const items = [{ slug: '', nama: 'Semua' }, ...appState.categories];
+                pills.innerHTML = items.map(cat => {
+                    const active = appState.filterCategory === cat.slug;
+                    const cls = active
+                        ? 'cat-filter-btn px-3 py-1.5 text-xs font-bold rounded bg-slate-900 text-white transition shrink-0'
+                        : 'cat-filter-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition shrink-0';
+                    const safeSlug = escapeHtml(cat.slug);
+                    return `<button type="button" onclick="setProductCategory('${safeSlug}')" class="${cls}" data-cat="${safeSlug}">${escapeHtml(cat.nama)}</button>`;
+                }).join('');
+            }
+
+            const selectEl = document.getElementById('tbCatInput');
+            if (selectEl) {
+                const previousVal = selectEl.value;
+                const list = appState.categories.length > 0
+                    ? appState.categories
+                    : [{ slug: 'sembako', nama: 'Sembako' }];
+
+                selectEl.innerHTML = list.map(cat =>
+                    `<option value="${escapeHtml(cat.slug)}">${escapeHtml(cat.nama)}</option>`
+                ).join('') + `<option value="__baru__">+ Tambah Kategori Baru...</option>`;
+
+                if (previousVal && [...selectEl.options].some(o => o.value === previousVal)) {
+                    selectEl.value = previousVal;
+                }
+            }
+
+            const listBody = document.getElementById('kategoriListBody');
+            if (listBody) {
+                if (appState.categories.length === 0) {
+                    listBody.innerHTML = '<div class="p-3 text-center text-slate-500">Belum ada kategori terdaftar.</div>';
+                } else {
+                    listBody.innerHTML = appState.categories.map(cat => {
+                        const used = Number(cat.jumlah_barang || 0) > 0;
+                        const safeSlug = escapeHtml(cat.slug);
+                        const safeName = escapeHtml(cat.nama);
+                        const deleteBtn = used
+                            ? `<span class="text-[10px] text-slate-400 italic" title="Masih digunakan barang">Terpakai</span>`
+                            : `<button type="button" onclick="hapusKategori('${safeSlug}', '${safeName}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded font-bold text-[10px] transition">Hapus</button>`;
+                        return `
+                            <div class="p-2.5 flex items-center justify-between gap-2 hover:bg-slate-50">
+                                <div>
+                                    <span class="font-bold text-slate-900">${safeName}</span>
+                                    <span class="text-[10px] text-slate-400 font-mono ml-1.5">(${safeSlug})</span>
+                                    <span class="block text-[10px] text-slate-500">${cat.jumlah_barang || 0} barang</span>
+                                </div>
+                                ${deleteBtn}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function showKelolaKategoriModal() {
+            loadCategories({ silent: true });
+            document.getElementById('kelolaKategoriModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('katNamaInput')?.focus(), 50);
+        }
+
+        function closeKelolaKategoriModal() {
+            document.getElementById('kelolaKategoriModal').classList.add('hidden');
+        }
+
+        async function handleFormTambahKategoriSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('katNamaInput');
+            const nama = input.value.trim();
+            if (!nama) {
+                return;
+            }
+
+            const res = await requestApi('/api/v1/kategori', {
+                method: 'POST',
+                body: JSON.stringify({ nama }),
+            });
+
+            if (res.ok) {
+                input.value = '';
+                renderToast(`Kategori "${res.data?.data?.nama || nama}" berhasil ditambahkan.`, 'green');
+                await loadCategories({ silent: true });
+            }
+        }
+
+        async function hapusKategori(slug, nama) {
+            const res = await requestApi(`/api/v1/kategori/${encodeURIComponent(slug)}`, {
+                method: 'DELETE',
+            });
+
+            if (res.ok) {
+                renderToast(`Kategori "${nama}" berhasil dihapus.`, 'green');
+                await loadCategories({ silent: true });
+            }
+        }
+
+        function handleTbCategoryChange(val) {
+            const wrapper = document.getElementById('tbNewCatWrapper');
+            const newInput = document.getElementById('tbNewCatInput');
+            if (!wrapper || !newInput) {
+                return;
+            }
+            if (val === '__baru__') {
+                wrapper.classList.remove('hidden');
+                newInput.required = true;
+                newInput.focus();
+            } else {
+                wrapper.classList.add('hidden');
+                newInput.required = false;
+                newInput.value = '';
+            }
+        }
+
         function showModalTambahBarang() {
+            loadCategories({ silent: true });
+            handleTbCategoryChange(document.getElementById('tbCatInput')?.value || '');
             document.getElementById('tambahBarangModal').classList.remove('hidden');
         }
 
         function closeTambahBarangModal() {
             document.getElementById('tambahBarangModal').classList.add('hidden');
+            handleTbCategoryChange('');
         }
 
         async function handleFormTambahBarangSubmit(e) {
             e.preventDefault();
+            const selectedCat = document.getElementById('tbCatInput').value;
+            const kategoriVal = selectedCat === '__baru__'
+                ? document.getElementById('tbNewCatInput').value.trim()
+                : selectedCat;
+
+            if (!kategoriVal) {
+                renderToast('Nama kategori baru wajib diisi.', 'amber');
+                return;
+            }
+
             const payload = {
                 sku: document.getElementById('tbSkuInput').value,
                 nama_barang: document.getElementById('tbNameInput').value,
-                kategori: document.getElementById('tbCatInput').value,
+                kategori: kategoriVal,
                 satuan: document.getElementById('tbUnitInput').value,
                 stok: parseInt(document.getElementById('tbStockInput').value),
                 harga_beli: parseInt(document.getElementById('tbBuyPriceInput').value),
@@ -1624,7 +1836,9 @@
 
             if (res.ok) {
                 renderToast('Barang baru berhasil terdaftar di master.', 'green');
+                document.getElementById('formTambahBarang').reset();
                 closeTambahBarangModal();
+                await loadCategories({ silent: true });
                 loadInventoriData();
                 loadPosCatalog();
             }
@@ -1701,8 +1915,10 @@
                 return;
             }
             if (appState.activeTab === 'pos') {
+                loadCategories({ silent: true });
                 loadPosCatalog({ silent: true });
             } else if (appState.activeTab === 'inventori') {
+                loadCategories({ silent: true });
                 loadInventoriData({ silent: true });
             } else if (appState.activeTab === 'buku') {
                 loadBukuData({ silent: true });

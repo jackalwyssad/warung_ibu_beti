@@ -15,15 +15,14 @@
 ## Berkas Penting di Repositori
 
 1. **Antarmuka Web Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php)  
-   Layanan Login & RBAC, Kasir POS, Buku Transaksi (filter tanggal & metode bayar), Kelola Inventori Admin (Restock, Kurangi Stok Kadaluarsa, Tambah/Hapus Barang), Toolbar Uji 401/403, serta sinkronisasi latar belakang setiap 8 detik agar perubahan stok dari Bot WA langsung tampil di Web.
+   Layanan Login & RBAC, Kasir POS, Buku Transaksi (filter tanggal & metode bayar), Kelola Inventori Admin (Restock, Kurangi Stok Kadaluarsa, Tambah/Hapus Barang, Kelola Kategori Dinamis), Toolbar Uji 401/403, serta sinkronisasi latar belakang setiap 8 detik agar perubahan stok dari Bot WA langsung tampil di Web.
 2. **Microservice Bot WhatsApp (Baileys Node.js):** [`wa-bot/index.js`](./wa-bot/index.js)  
    Bot WhatsApp multi-device tersinkronisasi 1:1 dengan database Web menggunakan Sanctum Bearer Token, sambutan otomatis untuk pelanggan baru, perintah Admin (`RESTOCK#`, `KURANGI#`, `OFFLINE#`, `YA`/`ACC`, `TOLAK` dengan auto-hide & alasan), serta *polling* otomatis untuk menolak pesanan WA `pending` ketika stok habis dibeli lewat Kasir Web / Kelola Stok.
 3. **Kontrak API (OpenAPI 3.1):** [`openapi.yaml`](./openapi.yaml) & Rute Aktif Laravel: [`routes/api.php`](./routes/api.php)
 4. **Kontrak Event Asinkron RabbitMQ:** [`KONTRAK_EVENT.md`](./KONTRAK_EVENT.md)
-5. **Panduan Live Demo Checkpoint 2:** [`LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt`](./LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt)
-6. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (34 test case, 141 assertions)
+5. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (39 test case, 168 assertions)
 
-> Catatan: File presentasi (`.pptx`), dokumen/laporan hasil generate (`.pdf`/`.docx`), skrip generator (`.py`), folder `wa-bot/node_modules/`, dan sesi login WhatsApp pribadi (`wa-bot/auth_info_baileys/`) sengaja dikecualikan di `.gitignore` agar repositori tetap bersih dan aman.
+> Catatan: File presentasi (`.pptx`), dokumen/laporan hasil generate (`.pdf`/`.docx`), skrip generator (`.py`), catatan demo (`LANGKAH_DEMO_*.txt`), folder `wa-bot/node_modules/`, dan sesi login WhatsApp pribadi (`wa-bot/auth_info_baileys/`) sengaja dikecualikan di `.gitignore` agar repositori tetap bersih dan aman.
 
 ---
 
@@ -146,6 +145,7 @@ Seeder otomatis membuat:
 - **2 Akun Uji Demo (password: `password123`):**
   - Admin (`role: admin`): `admin@warungbeti.com`
   - Kasir (`role: kasir`): `kasir@warungbeti.com`
+- **4 Kategori Awal:** `Sembako`, `Makanan`, `Minuman`, dan `Bumbu Dapur` (dapat ditambah/dihapus lewat Web Admin).
 - **6 Barang Sembako Awal:** `BRS-PREM-5KG` (50 karung), `MYK-GRG-2L` (40 pouch), `GLA-PSR-1KG` (60 kg), `TLR-AYM-1KG` (35 kg), `TRG-SG3-1KG` (45 kg), `MIE-INS-GRG` (120 bungkus).
 - **2 Transaksi Kasir Awal** agar tab Buku Transaksi langsung terisi saat dibuka.
 
@@ -153,7 +153,7 @@ Seeder otomatis membuat:
 ```bash
 ./vendor/bin/sail artisan test --compact
 ```
-Hasil terverifikasi: **34 tests passed (141 assertions)**.
+Hasil terverifikasi: **39 tests passed (168 assertions)**.
 
 Audit kontrak OpenAPI 3.1:
 ```bash
@@ -185,7 +185,7 @@ cd ~/warung_ibu_beti
 
 ### B. Bagaimana Sinkronisasi Web & Bot WA Bekerja?
 1. **Autentikasi Otomatis Sanctum (`loginApi`):** Saat menyala, bot otomatis login ke `POST /api/v1/auth/login` menggunakan akun admin (`BOT_API_EMAIL`, default `admin@warungbeti.com`) sehingga perintah stok/kasir/restock di bot tidak pernah terkena `401 Unauthorized`. Jika token kedaluwarsa, bot otomatis login ulang.
-2. **Katalog 1:1 Sama Dengan Web (`fetchAllBarang`):** Perintah `menu` dan `stok` menarik seluruh daftar barang aktif beserta harga, satuan, dan sisa stok langsung dari `GET /api/v1/barang?per_page=100` (bukan daftar statis). Barang baru yang Anda tambah atau hapus di Web otomatis ikut berubah di WhatsApp.
+2. **Katalog 1:1 Sama Dengan Web (`fetchAllBarang` & `fetchAllKategori`):** Perintah `menu`, `kategori`, `menu <kategori>`, dan `stok` menarik seluruh daftar barang aktif beserta kategori, harga, satuan, dan sisa stok langsung dari `GET /api/v1/barang?per_page=100` dan `GET /api/v1/kategori` (bukan daftar statis). Barang maupun kategori baru yang ditambah atau dihapus di Web otomatis ikut berubah di WhatsApp.
 3. **Web Auto-Sync Setiap 8 Detik:** Selama tab Web terbuka dan sedang aktif login, Web UI menyegarkan katalog POS, Inventori, dan Buku Transaksi secara senyap tiap 8 detik. Potongan stok atau restock lewat WhatsApp langsung terlihat di layar Web tanpa menekan refresh.
 4. **Auto-Tolak Pesanan WA Saat Stok Web Berkurang (`BatalkanPesananWaStokHabisAction` & Polling 3 Detik):** Saat transaksi Kasir POS Web, `offline#`, atau `kurangi-stok` membuat sisa stok barang lebih kecil dari pesanan WA yang masih `pending`, server otomatis mengubah status pesanan WA tersebut menjadi `dibatalkan` dan memasukkannya ke antrean notifikasi (`GET /api/v1/wa/notifikasi-batal`). Bot WA memeriksa antrean setiap 3 detik lalu langsung mengirim alasan penolakan ke WA pembeli tanpa Admin perlu mengetik `tolak`.
 
@@ -202,7 +202,8 @@ Pelanggan tidak perlu menghafal format bot:
 #### 1. Perintah Pelanggan & Umum (Pribadi / Grup)
 | Perintah | Fungsi & Dampak ke Sistem | Contoh |
 | :--- | :--- | :--- |
-| `menu`, `halo`, `hi`, `katalog`, `harga`, `daftar`, `list`, `start`, `mulai`, `bantuan` | Mengambil seluruh katalog barang real-time dari Web beserta harga, SKU, sisa stok, dan format pesan | `menu` |
+| `menu`, `halo`, `hi`, `katalog`, `harga`, `daftar`, `list`, `start`, `mulai`, `bantuan` | Mengambil seluruh katalog barang real-time dari Web beserta kategori, harga, SKU, sisa stok, dan format pesan | `menu` |
+| `kategori` / `menu <kategori>` | Menampilkan daftar kategori barang atau menyaring katalog berdasarkan kategori tertentu | `kategori` atau `menu sembako` |
 | `stok`, `cek stok`, `!stok` | Menampilkan daftar sisa stok terkini dari database Web (`HABIS (0)` jika stok kosong) | `stok` |
 | `PESAN#Nama#Alamat#SKU#Qty` (atau `order#...`) | Membuat pesanan online baru berstatus `pending` (`HTTP 202 Accepted` + masuk Outbox). Jika SKU salah ketik, bot membalas **"KODE SKU TIDAK DITEMUKAN"** lengkap dengan daftar SKU valid. **Stok belum dipotong sebelum Admin menyetujui.** | `pesan#Ibu Siti#Jl. Melati 5#brs-prem-5kg#2` |
 
@@ -276,7 +277,14 @@ TOKEN=$(curl -s -X POST http://localhost:8090/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@warungbeti.com","password":"password123"}' | jq -r '.data.token')
 
-# 2. Ambil seluruh daftar barang & stok terkini
+# 2. Kelola Kategori & Cek Katalog Sembako
+curl -s "http://localhost:8090/api/v1/kategori" \
+  -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" | jq
+
+curl -X POST http://localhost:8090/api/v1/kategori \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"nama": "Alat Kebersihan"}'
+
 curl -s "http://localhost:8090/api/v1/barang?per_page=100" \
   -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" | jq
 

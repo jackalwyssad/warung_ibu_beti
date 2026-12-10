@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\CatatTransaksiKasirAction;
 use App\Models\Barang;
+use App\Models\Kategori;
 use App\Models\TransaksiKasir;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -38,7 +39,21 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 2. Katalog Sembako Master Awal (Shared Database)
+        // 2. Kategori & Katalog Sembako Master Awal (Shared Database)
+        $daftarKategori = [
+            ['slug' => 'sembako', 'nama' => 'Sembako'],
+            ['slug' => 'makanan', 'nama' => 'Makanan'],
+            ['slug' => 'minuman', 'nama' => 'Minuman'],
+            ['slug' => 'bumbu', 'nama' => 'Bumbu Dapur'],
+        ];
+
+        foreach ($daftarKategori as $kat) {
+            Kategori::firstOrCreate(
+                ['slug' => $kat['slug']],
+                ['nama' => $kat['nama']]
+            );
+        }
+
         $daftarBarang = [
             [
                 'sku' => 'BRS-PREM-5KG',

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\BatalkanPesananWaStokHabisAction;
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
+use App\Models\Kategori;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BarangController extends Controller
 {
@@ -16,7 +18,7 @@ class BarangController extends Controller
         $query = Barang::query();
 
         if ($kategori = $request->query('kategori')) {
-            $query->where('kategori', $kategori);
+            $query->whereRaw('LOWER(kategori) = ?', [Str::lower(trim((string) $kategori))]);
         }
 
         if ($search = $request->query('q')) {
@@ -46,6 +48,16 @@ class BarangController extends Controller
             'satuan' => ['nullable', 'string', 'max:20'],
         ]);
 
+        $rawKategori = trim((string) ($data['kategori'] ?? ''));
+        $slugKategori = $rawKategori !== '' ? (Str::slug($rawKategori, '-') ?: 'sembako') : 'sembako';
+        $namaKategori = $rawKategori !== '' ? Str::headline($rawKategori) : 'Sembako';
+
+        Kategori::query()->firstOrCreate(
+            ['slug' => $slugKategori],
+            ['nama' => $namaKategori]
+        );
+
+        $data['kategori'] = $slugKategori;
         $barang = Barang::create($data);
 
         return response()->json([

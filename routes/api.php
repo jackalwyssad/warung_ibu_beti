@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\BotWhatsAppController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HutangDagangController;
 use App\Http\Controllers\Api\V1\KasirController;
+use App\Http\Controllers\Api\V1\KategoriController;
 use App\Http\Controllers\Api\V1\PenerimaanBarangController;
 use App\Http\Controllers\Api\V1\PesananPembelianController;
 use App\Http\Controllers\Api\V1\SupplierController;
@@ -32,7 +33,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-        // Katalog Stok Sembako (Kasir & Admin dapat melihat untuk operasional)
+        // Katalog Stok Sembako & Kategori (Kasir & Admin dapat melihat untuk operasional)
+        Route::get('/kategori', [KategoriController::class, 'index']);
         Route::get('/barang', [BarangController::class, 'index']);
         Route::get('/barang/{sku}', [BarangController::class, 'show']);
 
@@ -45,7 +47,9 @@ Route::prefix('v1')->group(function () {
 
         // Fitur Eksklusif Admin/Pemilik (Restock, Master Barang, Logistik Supplier)
         Route::middleware('role:admin')->group(function () {
-            // Inventori Restock, Kurangi Stok (Kadaluarsa/Rusak), Tambah & Hapus Master
+            // Inventori Restock, Kurangi Stok (Kadaluarsa/Rusak), Tambah & Hapus Master + Kelola Kategori
+            Route::post('/kategori', [KategoriController::class, 'store']);
+            Route::delete('/kategori/{slug}', [KategoriController::class, 'destroy']);
             Route::post('/barang', [BarangController::class, 'store']);
             Route::patch('/barang/{sku}/restock', [BarangController::class, 'restock']);
             Route::patch('/barang/{sku}/kurangi-stok', [BarangController::class, 'kurangiStok']);

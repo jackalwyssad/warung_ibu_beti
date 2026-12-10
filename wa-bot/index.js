@@ -156,11 +156,59 @@ async function fetchAllBarang() {
 }
 
 /**
- * Membangun pesan katalog & panduan perintah (dipakai oleh 'menu' dan sambutan chat pertama).
+ * Mengambil seluruh daftar kategori produk dari Backend Laravel (/api/v1/kategori).
  */
-async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false) {
-    const barangList = await fetchAllBarang();
-    const contohItem = barangList.find(b => Number(b.stok) > 0) || barangList[0];
+async function fetchAllKategori() {
+    try {
+        const res = await apiRequest({
+            method: 'get',
+            url: '/kategori',
+        });
+
+        return Array.isArray(res.data?.data) ? res.data.data : [];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Membangun pesan katalog & panduan perintah (dipakai oleh 'menu', 'menu <kategori>', dan sambutan chat pertama).
+ */
+async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false, kategoriFilter = '') {
+    const [allBarang, kategoriList] = await Promise.all([
+        fetchAllBarang(),
+        fetchAllKategori(),
+    ]);
+
+    const categoryMap = new Map(
+        kategoriList.map(k => [String(k.slug || '').toLowerCase(), k.nama])
+    );
+
+    const normalizedFilter = String(kategoriFilter || '').trim().toLowerCase();
+    let matchedSlug = normalizedFilter;
+    if (normalizedFilter) {
+        const matchedKat = kategoriList.find(
+            k => String(k.slug || '').toLowerCase() === normalizedFilter ||
+                String(k.nama || '').toLowerCase() === normalizedFilter
+        );
+        if (matchedKat) {
+            matchedSlug = String(matchedKat.slug).toLowerCase();
+        }
+    }
+
+    const barangList = matchedSlug
+        ? allBarang.filter(b => {
+            const itemSlug = String(b.kategori || 'sembako').toLowerCase();
+            const itemLabel = String(categoryMap.get(itemSlug) || itemSlug).toLowerCase();
+            return itemSlug === matchedSlug || itemLabel === normalizedFilter;
+        })
+        : allBarang;
+
+    const filterLabel = matchedSlug
+        ? (categoryMap.get(matchedSlug) || kategoriFilter)
+        : '';
+
+    const contohItem = barangList.find(b => Number(b.stok) > 0) || allBarang.find(b => Number(b.stok) > 0) || allBarang[0];
     const contohSku = contohItem?.sku || 'BRS-PREM-5KG';
 
     let balasan = isWelcome
@@ -168,26 +216,39 @@ async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false) {
           `Berikut panduan perintah yang bisa langsung Kakak ketik di chat ini:\n\n` +
           `📌 *Perintah Tersedia:*\n` +
           `• Ketik *menu* -> Lihat semua katalog barang & harga terbaru\n` +
+          `• Ketik *kategori* -> Lihat daftar kategori barang\n` +
+          `• Ketik *menu <kategori>* -> Filter barang per kategori (misal: *menu sembako*)\n` +
           `• Ketik *stok* -> Cek sisa stok sembako real-time\n` +
           `• Ketik *PESAN#Nama#Alamat#SKU#Jumlah* -> Langsung buat pesanan\n\n`
         : `🏪 *SELAMAT DATANG DI WARUNG IBU BETI!*\n` +
           `Layanan Pemesanan Sembako (Katalog Real-Time Tersinkronisasi dengan Web).\n\n`;
 
-    balasan += `📋 *Daftar Katalog Sembako Saat Ini (${barangList.length} item):*\n`;
+    balasan += filterLabel
+        ? `📋 *Katalog Kategori "${filterLabel}" (${barangList.length} item):*\n`
+        : `📋 *Daftar Katalog Saat Ini (${barangList.length} item):*\n`;
 
     if (barangList.length === 0) {
-        balasan += `\n⚠️ Katalog sembako sedang kosong.\n`;
+        balasan += filterLabel
+            ? `\n⚠️ Belum ada barang pada kategori *${filterLabel}*.\nKetik *kategori* untuk melihat kategori tersedia atau *menu* untuk semua barang.\n`
+            : `\n⚠️ Katalog sembako sedang kosong.\n`;
     } else {
         barangList.forEach((b, idx) => {
             const sisa = Number(b.stok);
             const statusStok = sisa > 0
                 ? `*${sisa} ${b.satuan || 'unit'}*`
                 : `*HABIS (0 ${b.satuan || 'unit'})*`;
-            balasan += `\n${idx + 1}. *${b.nama_barang}*\n`;
+            const katSlug = String(b.kategori || 'sembako').toLowerCase();
+            const katNama = categoryMap.get(katSlug) || katSlug;
+            balasan += `\n${idx + 1}. *${b.nama_barang}* [${katNama}]\n`;
             balasan += `   • Kode SKU: \`${b.sku}\`\n`;
             balasan += `   • Harga: Rp ${Number(b.harga_jual).toLocaleString('id-ID')} / ${b.satuan || 'unit'}\n`;
             balasan += `   • Stok: ${statusStok}\n`;
         });
+    }
+
+    if (kategoriList.length > 0) {
+        const daftarKat = kategoriList.map(k => `*${k.nama}*`).join(', ');
+        balasan += `\n🏷️ *Kategori Tersedia:* ${daftarKat}\n_(Ketik *menu <kategori>* untuk menyaring, misal: *menu sembako*)_\n`;
     }
 
     balasan += `\n🛒 *Format Pemesanan Pembeli:*\n` +
@@ -202,7 +263,7 @@ async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false) {
 • Kurangi Stok (Kadaluarsa/Rusak): *KURANGI#${contohSku}#2#Kadaluarsa*
 • Konfirmasi Kirim Pesanan: *YA* atau *KONFIRMASI#WA-XXXXX*
 • Tolak Pesanan (+ alasan otomatis): *TOLAK* atau *TOLAK#Alasan*
-• Cek Stok Real-Time: *stok*
+• Cek Stok Real-Time: *stok* | Cek Kategori: *kategori*
 _(Semua perintah & SKU bebas huruf besar/kecil, pesan TOLAK di chat pelanggan otomatis disembunyikan)_`;
     }
 
@@ -578,8 +639,8 @@ async function connectToWhatsApp() {
             console.log(' 🟢 Status: AKTIF & TERSINKRONISASI DENGAN KATALOG WEB');
             console.log('============================================================\n');
             console.log('💡 PANDUAN PENGUJIAN (Semua perintah & SKU bebas huruf besar/kecil):');
-            console.log('1. CEK KATALOG / STOK TERBARU DARI WEB:');
-            console.log('   Ketik: menu  atau  stok');
+            console.log('1. CEK KATALOG / KATEGORI / STOK TERBARU DARI WEB:');
+            console.log('   Ketik: menu  |  kategori  |  menu sembako  |  stok');
             console.log('2. TRANSAKSI OFFLINE (Khusus Chat Admin ke Diri Sendiri):');
             console.log('   Ketik: offline#brs-prem-5kg#1 (Stok toko & web langsung terpotong)');
             console.log('3. PEMESANAN ONLINE (Pelanggan Chat ke Bot):');
@@ -632,7 +693,7 @@ async function connectToWhatsApp() {
             const cleanText = text.toLowerCase();
 
             // ========================================================
-            // 1. MENU / KATALOG REAL-TIME DARI DATABASE WEB
+            // 1. MENU / KATALOG & KATEGORI REAL-TIME DARI DATABASE WEB
             // ========================================================
             const menuTriggers = ['menu', 'halo', 'hi', 'bantuan', 'help', 'katalog', 'start', 'mulai', 'daftar', 'harga', 'list'];
             if (menuTriggers.includes(cleanText)) {
@@ -649,6 +710,45 @@ async function connectToWhatsApp() {
                 continue;
             }
 
+            if (cleanText.startsWith('menu ') || cleanText.startsWith('katalog ')) {
+                if (!isGroup && !msg.key.fromMe) {
+                    welcomedUsers.set(from, Date.now());
+                }
+                const filterArg = text.replace(/^(menu|katalog)\s+/i, '').trim();
+                try {
+                    const balasan = await buildMenuMessage(pushName, isFromAdmin, false, filterArg);
+                    await sock.sendMessage(from, { text: balasan }, { quoted: msg });
+                } catch (err) {
+                    console.error('   ❌ Gagal memfilter menu kategori:', err.response?.data || err.message);
+                    await sock.sendMessage(from, { text: '⚠️ Gagal memfilter katalog berdasarkan kategori: ' + (err.response?.data?.detail || err.message) }, { quoted: msg });
+                }
+                continue;
+            }
+
+            if (['kategori', 'daftar kategori', 'list kategori'].includes(cleanText)) {
+                if (!isGroup && !msg.key.fromMe) {
+                    welcomedUsers.set(from, Date.now());
+                }
+                try {
+                    const kategoriList = await fetchAllKategori();
+                    if (kategoriList.length === 0) {
+                        await sock.sendMessage(from, { text: '⚠️ Belum ada kategori yang terdaftar saat ini.' }, { quoted: msg });
+                    } else {
+                        let katText = `🏷️ *DAFTAR KATEGORI BARANG WARUNG IBU BETI*\n` +
+                            `_Tersinkronisasi langsung dengan Master Kategori Web:_\n\n`;
+                        kategoriList.forEach((k, idx) => {
+                            katText += `${idx + 1}. *${k.nama}* (${k.jumlah_barang || 0} barang) -> ketik: *menu ${k.slug}*\n`;
+                        });
+                        katText += `\nKetik *menu* untuk melihat semua barang atau *menu <kategori>* untuk memfilter.`;
+                        await sock.sendMessage(from, { text: katText }, { quoted: msg });
+                    }
+                } catch (err) {
+                    console.error('   ❌ Gagal mengambil daftar kategori:', err.response?.data || err.message);
+                    await sock.sendMessage(from, { text: '⚠️ Gagal mengambil daftar kategori.' }, { quoted: msg });
+                }
+                continue;
+            }
+
             // ========================================================
             // 2. CEK STOK REAL-TIME DARI DATABASE MYSQL WEB
             // ========================================================
@@ -657,7 +757,13 @@ async function connectToWhatsApp() {
                     welcomedUsers.set(from, Date.now());
                 }
                 try {
-                    const barangList = await fetchAllBarang();
+                    const [barangList, kategoriList] = await Promise.all([
+                        fetchAllBarang(),
+                        fetchAllKategori(),
+                    ]);
+                    const katMap = new Map(
+                        kategoriList.map(k => [String(k.slug || '').toLowerCase(), k.nama])
+                    );
 
                     let stokText = `📦 *INFORMASI STOK SEMBAKO TERKINI (REAL-TIME)*\n`;
                     stokText += `_Tersinkronisasi langsung dengan Web POS & Kelola Stok (${barangList.length} barang):_\n\n`;
@@ -668,7 +774,9 @@ async function connectToWhatsApp() {
                         barangList.forEach((b, idx) => {
                             const sisa = Number(b.stok);
                             const labelStok = sisa > 0 ? `*${sisa} ${b.satuan || 'unit'}*` : `*HABIS (0)*`;
-                            stokText += `${idx + 1}. *${b.nama_barang}*\n`;
+                            const katSlug = String(b.kategori || 'sembako').toLowerCase();
+                            const katNama = katMap.get(katSlug) || katSlug;
+                            stokText += `${idx + 1}. *${b.nama_barang}* [${katNama}]\n`;
                             stokText += `   • SKU: \`${b.sku}\`\n`;
                             stokText += `   • Sisa Stok: ${labelStok}\n`;
                             stokText += `   • Harga: Rp ${Number(b.harga_jual).toLocaleString('id-ID')}\n\n`;
@@ -1297,6 +1405,7 @@ Ketik salah satu perintah berikut:
 `Maaf Kak *${pushName}*, pesan belum dikenali sebagai perintah.
 Silakan ketik:
 • *menu* -> Lihat daftar barang & kode SKU
+• *kategori* -> Lihat daftar kategori barang
 • *stok* -> Cek sisa stok terbaru
 • *PESAN#Nama#Alamat#Kode SKU#Jumlah* -> Kirim pesanan`
                     }, { quoted: msg });

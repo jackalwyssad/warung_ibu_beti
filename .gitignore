@@ -37,3 +37,4 @@ test_po.sh
 wa-bot/node_modules/
 wa-bot/auth_info_baileys/
 wa-bot/*.log
+LANGKAH_DEMO_*.txt
