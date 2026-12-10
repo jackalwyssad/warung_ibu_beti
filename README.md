@@ -4,49 +4,36 @@
 **Institusi:** STMIK Bandung  
 **Kelompok:** Intel  
 
-### Anggota Kelompok & Pembagian Tugas:
-1. **Jacky Firmansah** (1224010) — *Ketua Tim, Bot WhatsApp Asinkron (RabbitMQ), Microservice Baileys & Test Automation*
-2. **Arya Kusuma Dinata** (1224005) — *Infrastruktur Docker Sail, Health Check API & Master Katalog Inventori*
-3. **Mochamad Aldi Ardiansyah** (1224020) — *Kontrak OpenAPI 3.1 (Stoplight Spectral), Modul Pengadaan Supplier & Utang Dagang*
-4. **Andhi Yudha Permana** (1224017) — *Kasir POS Toko Fisik (Shared Database ACID) & Penanganan Galat RFC 9457*
+### Anggota Kelompok & Pembagian Tugas
+1. **Jacky Firmansah** (`1224010`) - Ketua Tim, Bot WhatsApp Asinkron (RabbitMQ), Microservice Baileys, Auto-Welcome & Test Automation
+2. **Arya Kusuma Dinata** (`1224005`) - Infrastruktur Docker Sail, Health Check API & Master Katalog Inventori
+3. **Mochamad Aldi Ardiansyah** (`1224020`) - Kontrak OpenAPI 3.1 (Stoplight Spectral), Modul Pengadaan Supplier & Utang Dagang
+4. **Andhi Yudha Permana** (`1224017`) - Kasir POS Toko Fisik (Shared Database ACID) & Penanganan Galat RFC 9457
 
 ---
 
-## Berkas Deliverable Checkpoint 2 (Proyek Akhir 25IF1504)
+## Berkas Penting di Repositori
 
-1. **Laporan Singkat Resmi Checkpoint 2 (PDF 2 Halaman):** [`CP2 - Kelompok Intel.pdf`](./CP2%20-%20Kelompok%20Intel.pdf)  
-   *Memuat Identitas Kelompok Intel, Akun Uji Demo, Peta Akses Role & Endpoint, Alur Data Shared DB, Pembagian Tugas, 6 Tangkapan Layar Asli UI & Respons 401/403, serta Checklist Evaluasi 120 Poin.*
-2. **Panduan Live Demo Anti-Error Checkpoint 2:** [`LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt`](./LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt)  
-   *Panduan demonstrasi langsung 4 menit (Jacky, Arya, Aldi, Andhi) lengkap dengan skrip narasi dan tombol uji live 401/403.*
-3. **Antarmuka Pengguna Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php)  
-   *Layanan Kasir POS (pilih barang, keranjang, hitung kembalian, cetak struk), Buku Transaksi (filter tanggal & metode bayar, detail nota), Manajemen Inventori Admin, dan Toolbar Pengujian Interaktif.*
-4. **Otentikasi & Otorisasi Berbasis Role (RBAC):**  
-   *Token Bearer via Laravel Sanctum, hash password Bcrypt, serta middleware `EnsureUserHasRole` yang menolak request tanpa token (401) dan tanpa hak (403 Problem Details RFC 9457).*
-5. **Otomasi Pengujian (Automated Tests 100% Pass):** [`tests/Feature/AuthenticationTest.php`](./tests/Feature/AuthenticationTest.php) & [`tests/Feature/RoleAuthorizationTest.php`](./tests/Feature/RoleAuthorizationTest.php)  
-   *28 feature & unit tests dengan 96 assertions yang menjamin keandalan sistem.*
+1. **Antarmuka Web Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php)  
+   Layanan Login & RBAC, Kasir POS, Buku Transaksi (filter tanggal & metode bayar), Kelola Inventori Admin (Restock, Kurangi Stok Kadaluarsa, Tambah/Hapus Barang), Toolbar Uji 401/403, serta sinkronisasi latar belakang setiap 8 detik agar perubahan stok dari Bot WA langsung tampil di Web.
+2. **Microservice Bot WhatsApp (Baileys Node.js):** [`wa-bot/index.js`](./wa-bot/index.js)  
+   Bot WhatsApp multi-device tersinkronisasi 1:1 dengan database Web menggunakan Sanctum Bearer Token, sambutan otomatis untuk pelanggan baru, serta perintah Admin (`RESTOCK#`, `KURANGI#`, `OFFLINE#`, `YA`/`ACC`, `TOLAK`).
+3. **Kontrak API (OpenAPI 3.1):** [`openapi.yaml`](./openapi.yaml) & Rute Aktif Laravel: [`routes/api.php`](./routes/api.php)
+4. **Kontrak Event Asinkron RabbitMQ:** [`KONTRAK_EVENT.md`](./KONTRAK_EVENT.md)
+5. **Panduan Live Demo Checkpoint 2:** [`LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt`](./LANGKAH_DEMO_CHECKPOINT_2_SIAP_SALIN.txt)
+6. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (29 test case, 105 assertions)
 
----
-
-## Berkas Deliverable Checkpoint 1 (Proyek Akhir 25IF1504)
-
-1. **Kontrak API (OpenAPI 3.1 & Problem Details RFC 9457):** [`openapi.yaml`](./openapi.yaml)  
-   *Design-first, bersih dari error linter Stoplight Spectral (0 errors, 0 warnings), skema data lengkap.*
-2. **Kontrak Event Asinkron RabbitMQ:** [`KONTRAK_EVENT.md`](./KONTRAK_EVENT.md)  
-   *Event bentuk lampau (`PesananWhatsAppMasuk`, `PesananWhatsAppDikonfirmasi`, `BarangDiterimaSupplier`, `TransaksiKasirSelesai`), topic exchange `warung.pengadaan.events`, routing key, skema JSON, publisher, dan consumer.*
-3. **Microservice Bot WhatsApp Nyata (Baileys Node.js):** [`wa-bot/`](./wa-bot/)  
-   *Modul bot WhatsApp multi-device (scan QR via HP) dengan alur konfirmasi persetujuan admin, mode kasir offline, dan restock instan.*
-
+> Catatan: File presentasi (`.pptx`), dokumen/laporan hasil generate (`.pdf`/`.docx`), skrip generator (`.py`), folder `wa-bot/node_modules/`, dan sesi login WhatsApp pribadi (`wa-bot/auth_info_baileys/`) sengaja dikecualikan di `.gitignore` agar repositori tetap bersih dan aman.
 
 ---
 
-## 1. Latar Belakang & Ringkasan Proyek
+## 1. Ringkasan Arsitektur & Gaya Integrasi
 
-Proyek ini dibangun sebagai implementasi nyata dari **Lembar Kerja Tugas 3 & Checkpoint 1: Memilih Gaya Integrasi** untuk studi kasus **Warung Ibu Beti** (bisnis kelontong & sembako modern). Sistem ini mengintegrasikan seluruh operasional warung mulai dari transaksi kasir belanja langsung di toko fisik, pemesanan online via Bot WhatsApp, pembayaran digital (QRIS & Tunai), hingga pengelolaan rantai pasok / kulakan barang dari supplier.
+Sistem mengintegrasikan operasional toko fisik, pemesanan WhatsApp daring, hingga kulakan supplier menggunakan satu basis data produk (`barang`) dan 3 gaya integrasi:
 
-Sesuai materi perkuliahan, proyek ini memadukan 3 gaya integrasi utama:
-1. **Shared Database:** Diterapkan pada **Sistem Kasir (POS) ↔ Sistem Stok/Inventori**, karena beroperasi pada lokasi dan waktu yang sama di toko fisik serta membutuhkan pemotongan stok *real-time* dengan transaksi ACID atomik dan *Pessimistic Row-Locking* (`SELECT FOR UPDATE`).
-2. **Messaging (Asynchronous via RabbitMQ):** Diterapkan pada **Bot Pemesanan WhatsApp ↔ Sistem Stok/Inventori**, karena kanal obrolan bersifat asinkron dan membutuhkan *loose coupling* dengan pola **Transactional Outbox** untuk mencegah *dual-write hazard*.
-3. **Remote Procedure Invocation (REST API Level 2):** Seluruh layanan mengekspos endpoint API terstandarisasi berbasis spesifikasi OpenAPI 3.1.0 dengan format galat **RFC 9457 Problem Details** (`application/problem+json`).
+1. **Shared Database (Kasir POS & Kelola Stok Admin):** Pemotongan dan pembaruan stok berjalan *real-time* di tabel `barang` menggunakan transaksi database atomik (`DB::transaction`) dan *Pessimistic Row-Locking* (`lockForUpdate()`) agar stok tidak minus saat transaksi bersamaan.
+2. **Messaging Asinkron via RabbitMQ (Bot WhatsApp <-> Inventori):** Pesanan WhatsApp (`POST /api/v1/wa/pesanan`) merespons cepat dengan `202 Accepted` sambil menulis ke tabel `outbox_kirim` (**Transactional Outbox Pattern**), lalu diteruskan oleh worker publisher/consumer melalui topic exchange `warung.pengadaan.events` dan Dead-Letter Queue (`pengadaan.audit.dlq`).
+3. **REST API Terautentikasi (Sanctum Bearer Token & RBAC):** Seluruh endpoint operasional dan admin diamankan dengan **Laravel Sanctum** serta middleware `EnsureUserHasRole`, mengembalikan JSON terstruktur berbasis **RFC 9457 Problem Details** saat terjadi error `401`, `403`, atau `422`.
 
 ---
 
@@ -54,200 +41,236 @@ Sesuai materi perkuliahan, proyek ini memadukan 3 gaya integrasi utama:
 
 ```mermaid
 flowchart TB
-    %% Kanal Pengguna
     subgraph Klien ["1. Kanal Pengguna & Kasir"]
         PelangganToko["Pelanggan Toko Fisik"]
         PelangganWA["Pelanggan WhatsApp (Pribadi / Grup)"]
         AdminWA["Admin Toko (HP WhatsApp Pribadi)"]
-        Kasir["Petugas Kasir Toko"]
-        SupplierPemasok["Pemasok / Distributor Sembako"]
+        Kasir["Petugas Kasir / Admin Web"]
     end
 
-    %% Layanan Aplikasi Laravel (Port 8090) & Bot WhatsApp
     subgraph CoreService ["2. Layanan Inti Aplikasi & Microservice"]
         direction TB
-        APIPos["Modul Kasir POS"]
-        APIWa["Modul Webhook Bot WhatsApp"]
-        APIStok["Modul Inventori Sembako"]
-        APIPengadaan["Modul Pengadaan & Supplier"]
-        WABot["Microservice Bot WhatsApp<br/>(Baileys Node.js)"]
-        OutboxWorker["Outbox Publisher Worker<br/>(pengadaan:kirim-outbox)"]
-        WAWorker["Worker Konsumen WhatsApp<br/>(wa:proses-pesanan)"]
+        WebUI["Web SPA (app.blade.php)\nAuto-Sync 8 Detik"]
+        APILaravel["Backend Laravel REST API\n(Sanctum Auth + RBAC)"]
+        WABot["Microservice Bot WhatsApp\n(wa-bot/index.js Baileys)"]
+        OutboxWorker["Outbox Publisher Worker\n(pengadaan:kirim-outbox)"]
+        WAWorker["Worker Konsumen WhatsApp\n(wa:proses-pesanan)"]
     end
 
-    %% Penyimpanan Shared Database (Port 3309)
     subgraph DataStore ["3. Shared Database MySQL (Port 3309)"]
         direction TB
-        TBarang[("Tabel barang<br/>(Stok Real-time Sembako)")]
-        TKasir[("Tabel transaksi_kasir & pembayaran<br/>(Tunai & QRIS)")]
+        TBarang[("Tabel barang\n(Katalog & Stok Tunggal)")]
+        TKasir[("Tabel transaksi_kasir & pembayaran")]
         TWa[("Tabel pesanan_wa & item_pesanan_wa")]
-        TOutbox[("Tabel outbox_kirim<br/>(Transactional Outbox ACID)")]
-        TPo[("Tabel supplier, PO,<br/>penerimaan, hutang")]
+        TOutbox[("Tabel outbox_kirim")]
+        TPo[("Tabel supplier, PO, penerimaan, hutang")]
     end
 
-    %% Message Broker RabbitMQ (Port 5676 & 15676)
-    subgraph Broker ["4. Message Broker RabbitMQ (Port 5676 & 15676)"]
+    subgraph Broker ["4. Message Broker RabbitMQ (Port 5676 / 15676)"]
         direction TB
-        TopicEx[["Topic Exchange:<br/>warung.pengadaan.events"]]
-        QWA[("Antrean: wa.pesanan-antrean")]
-        QGudang[("Antrean: gudang.masuk")]
-        QHutang[("Antrean: keuangan.buku-hutang")]
+        TopicEx[["Topic Exchange:\nwarung.pengadaan.events"]]
+        QWA[("Queue: wa.pesanan-antrean")]
+        QGudang[("Queue: gudang.masuk")]
+        QHutang[("Queue: keuangan.buku-hutang")]
         ExDLX[["Fanout DLX: warung.pengadaan.dlx"]]
-        QDLQ[("Antrean DLQ: pengadaan.audit.dlq")]
+        QDLQ[("DLQ: pengadaan.audit.dlq")]
     end
 
-    %% Relasi Alur Kasir (Shared DB)
     PelangganToko -->|Belanja Langsung| Kasir
-    Kasir -->|1. Input Transaksi| APIPos
-    APIPos -->|Gaya: SHARED DATABASE<br/>Pessimistic Row Lock & Decrement| TBarang
-    APIPos -->|Simpan Transaksi & Pembayaran| TKasir
+    Kasir -->|Login + Checkout + Kelola Stok| WebUI
+    WebUI -->|Bearer Token API| APILaravel
+    APILaravel -->|lockForUpdate & decrement/increment| TBarang
+    APILaravel -->|Simpan Nota| TKasir
+    APILaravel -->|PO & Penerimaan| TPo
 
-    %% Relasi Alur WhatsApp
-    PelangganWA -->|2. Chat Pesan| WABot
-    WABot -->|Kirim Pesanan ke API| APIWa
-    APIWa -->|Simpan Status Pending| TWa
-    WABot -->|Notifikasi Tiket Persetujuan| AdminWA
-    AdminWA -->|Balas 'YA' / 'ACC'| WABot
-    WABot -->|Panggil API Konfirmasi| APIWa
-    APIWa -->|Gaya: MESSAGING<br/>Simpan Event ke Outbox & Potong Stok| TOutbox
-    APIWa -->|Update Stok Terpotong| TBarang
-    TOutbox -.->|Polling Pending Events| OutboxWorker
-    OutboxWorker -->|Publish Event wa.pesanan.*| TopicEx
-    TopicEx -->|Binding: wa.pesanan.*| QWA
-    QWA -->|Konsumsi Pesan Asinkron| WAWorker
-    WABot -->|Chat Balasan Siap Kirim| PelangganWA
+    PelangganWA -->|Chat WA| WABot
+    WABot -->|Auto-Login Bearer + Fetch Katalog| APILaravel
+    WABot -->|POST /wa/pesanan (202)| APILaravel
+    WABot -->|Notifikasi Pesanan Baru| AdminWA
+    AdminWA -->|YA / TOLAK / OFFLINE / RESTOCK / KURANGI| WABot
+    APILaravel -->|Simpan Pending & Outbox| TWa
+    APILaravel -->|Outbox Events| TOutbox
+    TOutbox -.->|Publish Pending| OutboxWorker
+    OutboxWorker -->|wa.pesanan.* / pengadaan.*| TopicEx
+    TopicEx --> QWA
+    TopicEx --> QGudang
+    TopicEx --> QHutang
+    QWA --> WAWorker
+    QWA -.->|Gagal Olah| ExDLX --> QDLQ
 ```
 
 ---
 
 ## 3. Komponen Layanan & Pemetaan Port Docker
 
-Proyek ini berjalan di atas Docker Compose (Laravel Sail):
+Konfigurasi default berada di `.env.example` dan `compose.yaml`:
 
-| Layanan | Kontainer | Port Host | Deskripsi |
+| Layanan | Kontainer | Port Host | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **Laravel API** | `warung_ibu_beti-laravel.test-1` | `8090` | Backend API utama, Controller RESTful, Artisan Commands |
-| **MySQL Database** | `warung_ibu_beti-mysql-1` | `3309` | Shared Database, Transactional Outbox, Master Sembako |
-| **RabbitMQ Broker** | `warung_ibu_beti-rabbitmq-1` | `5676` | AMQP Protocol untuk Topic Exchange & Queues |
-| **RabbitMQ Management** | `warung_ibu_beti-rabbitmq-1` | `15676` | Web GUI Dashboard RabbitMQ (User: `sail`, Pass: `password`) |
-| **Swagger UI** | `warung_ibu_beti-swagger-ui-1` | `8083` | Visualisasi interaktif OpenAPI 3.1 & uji endpoint langsung |
-| **Microservice Bot WA** | `wa-bot/` (Node.js Baileys) | CLI / Host | Bot WhatsApp multi-device (scan QR dengan HP pribadi) |
+| **Laravel API & Web UI** | `warung_ibu_beti-laravel.test-1` | `8090` | Halaman web utama `http://localhost:8090` dan REST API `/api/v1/*` |
+| **MySQL 8.4** | `warung_ibu_beti-mysql-1` | `3309` | Database utama bersama (`warung_beti`, user `sail`, pass `password`) |
+| **RabbitMQ 4.3** | `warung_ibu_beti-rabbitmq-1` | `5676` | Broker AMQP (user `beti`, pass `rahasia123` sesuai `.env.example`) |
+| **RabbitMQ Management** | `warung_ibu_beti-rabbitmq-1` | `15676` | Dashboard RabbitMQ `http://localhost:15676` |
+| **Swagger UI** | `warung_ibu_beti-swagger-ui-1` | `8083` | Visualisasi kontrak OpenAPI 3.1 di `http://localhost:8083` |
+| **Bot WhatsApp** | `wa-bot/` (Node.js di container/host) | CLI | Layanan Baileys multi-device (scan QR via HP) |
 
 ---
 
-## 4. Panduan Menjalankan Sistem
+## 4. Panduan Menjalankan Proyek (Dari Clone Sampai Jalan)
 
-### Persyaratan Sistem:
-- WSL 2 (Ubuntu) & Docker Desktop
-- PHP 8.2+ / Composer (atau cukup jalankan lewat Docker Sail)
+### Persyaratan Sistem
+- WSL 2 (Ubuntu) dan Docker Desktop aktif
 
-### Langkah 1: Kloning & Pengaturan Environment
+### Langkah 1: Clone & Siapkan `.env`
 ```bash
 git clone https://github.com/jackalwyssad/warung_ibu_beti.git
 cd warung_ibu_beti
 cp .env.example .env
 ```
 
-### Langkah 2: Menjalankan Kontainer Docker Sail
+### Langkah 2: Jalankan Container & Install Dependency PHP (Jika Baru Clone)
 ```bash
+# Jika vendor/ belum ada di folder hasil clone, pasang dependency Composer dulu lewat image Sail:
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" -w /var/www/html laravelsail/php85-composer:latest composer install --ignore-platform-reqs
+
+# Nyalakan container Sail (Laravel API, MySQL, RabbitMQ, Swagger UI)
 ./vendor/bin/sail up -d
-```
-Pastikan seluruh 4 kontainer berjalan sehat:
-```bash
-./vendor/bin/sail ps
+./vendor/bin/sail artisan key:generate
 ```
 
-### Langkah 3: Migrasi Database & Seeder Master Data
+### Langkah 3: Migrasi & Isi Data Awal (`DatabaseSeeder`)
 ```bash
 ./vendor/bin/sail artisan migrate:fresh --seed
 ```
-*Seeder otomatis mengisi master katalog: Beras Pandan Wangi 5kg (50 karung) dan Minyak Goreng Sawit 2L (40 pouch).*
+Seeder otomatis membuat:
+- **2 Akun Uji Demo (password: `password123`):**
+  - Admin (`role: admin`): `admin@warungbeti.com`
+  - Kasir (`role: kasir`): `kasir@warungbeti.com`
+- **6 Barang Sembako Awal:** `BRS-PREM-5KG` (50 karung), `MYK-GRG-2L` (40 pouch), `GLA-PSR-1KG` (60 kg), `TLR-AYM-1KG` (35 kg), `TRG-SG3-1KG` (45 kg), `MIE-INS-GRG` (120 bungkus).
+- **2 Transaksi Kasir Awal** agar tab Buku Transaksi langsung terisi saat dibuka.
 
-### Langkah 4: Menjalankan Automated Tests (13 Tests, 40 Assertions)
+### Langkah 4: Jalankan Automated Tests & Linter
 ```bash
-./vendor/bin/sail artisan test
+./vendor/bin/sail artisan test --compact
 ```
-*Hasil: 13 test case lulus 100% PASS.*
+Hasil terverifikasi: **29 tests passed (105 assertions)**.
 
-### Langkah 5: Audit Linter OpenAPI 3.1 (Stoplight Spectral)
+Audit kontrak OpenAPI 3.1:
 ```bash
 ./vendor/bin/sail npx @stoplight/spectral-cli lint openapi.yaml --fail-severity=warn
 ```
-*Hasil: `No results with a severity of 'warn' or higher found!` (0 errors, 0 warnings).*
-
-### Langkah 6: Menjalankan Microservice Bot WhatsApp Nyata (Baileys)
-
-Jika baru pertama kali melakukan *clone* proyek, pasang dependensi bot terlebih dahulu:
-```bash
-cd ~/warung_ibu_beti && ./vendor/bin/sail exec laravel.test bash -c "cd /var/www/html/wa-bot && npm install --allow-git=all"
-```
-
-Kemudian jalankan bot WhatsApp dengan perintah berikut:
-```bash
-cd ~/warung_ibu_beti && ./vendor/bin/sail exec laravel.test node /var/www/html/wa-bot/index.js
-```
-*(Atau jika laptop/host Anda sudah terpasang Node.js: `cd wa-bot && npm start`)*
 
 ---
 
-## 5. Panduan Penggunaan Bot WhatsApp (Scan QR & Perintah Chat)
+## 5. Panduan Lengkap Bot WhatsApp (Sinkronisasi Web-WA, Restock & Troubleshooting)
 
-Modul `wa-bot/` menggunakan library **Baileys (WebSockets Multi-Device)** untuk menghubungkan nomor WhatsApp pribadi atau WhatsApp grup menjadi kasir dan asisten toko otomatis Warung Ibu Beti:
+### A. Cara Instalasi & Menjalankan Bot Pertama Kali
+Karena folder `wa-bot/node_modules/` dan `wa-bot/auth_info_baileys/` tidak ikut disimpan di GitHub, jalankan perintah berikut di terminal Ubuntu:
 
-### A. Cara Menghubungkan (Scan QR):
-1. Jalankan perintah bot di Langkah 6 di atas. Di layar terminal akan muncul **gambar Kode QR**.
-2. Buka aplikasi **WhatsApp di HP pribadi Anda**.
-3. Masuk ke menu:
-   * **Android:** Titik tiga di kanan atas $\rightarrow$ **Perangkat Tertaut** (*Linked Devices*).
-   * **iPhone:** Menu **Pengaturan** (*Settings*) $\rightarrow$ **Perangkat Tertaut**.
-4. Ketuk **Tautkan Perangkat** (*Link a Device*) $\rightarrow$ Arahkan kamera HP ke Kode QR di terminal.
-5. Selesai! Bot langsung aktif dan sesi login tersimpan otomatis di folder `auth_info_baileys/`.
+```bash
+cd ~/warung_ibu_beti
 
-### B. Tabel Perintah Chat WhatsApp:
+# 1. Install dependency Node.js bot (cukup 1 kali setelah clone)
+./vendor/bin/sail exec laravel.test npm --prefix /var/www/html/wa-bot install
 
-| Perintah | Siapa yang Menjalankan | Fungsi & Dampak |
+# 2. Jalankan bot WhatsApp
+./vendor/bin/sail exec laravel.test node /var/www/html/wa-bot/index.js
+```
+> Jika Node.js 20+ juga terpasang langsung di host WSL/Windows, bot bisa dijalankan dengan `cd wa-bot && npm install && npm start` (otomatis terhubung ke `http://127.0.0.1:8090/api/v1`).
+
+**Cara Tautkan HP via QR Code:**
+1. Tunggu QR Code muncul di terminal.
+2. Di HP Anda, buka WhatsApp -> ketuk ikon titik tiga / **Pengaturan** -> **Perangkat Tertaut** -> **Tautkan Perangkat** -> scan QR di terminal.
+3. Jika muncul log `BOT WHATSAPP WARUNG IBU BETI BERHASIL TERHUBUNG!` dan `Autentikasi API berhasil`, bot siap digunakan.
+
+### B. Bagaimana Sinkronisasi Web & Bot WA Bekerja?
+1. **Autentikasi Otomatis Sanctum (`loginApi`):** Saat menyala, bot otomatis login ke `POST /api/v1/auth/login` menggunakan akun admin (`BOT_API_EMAIL`, default `admin@warungbeti.com`) sehingga perintah stok/kasir/restock di bot tidak pernah terkena `401 Unauthorized`. Jika token kedaluwarsa, bot otomatis login ulang.
+2. **Katalog 1:1 Sama Dengan Web (`fetchAllBarang`):** Perintah `menu` dan `stok` menarik seluruh daftar barang aktif beserta harga, satuan, dan sisa stok langsung dari `GET /api/v1/barang?per_page=100` (bukan daftar statis). Barang baru yang Anda tambah atau hapus di Web otomatis ikut berubah di WhatsApp.
+3. **Web Auto-Sync Setiap 8 Detik:** Selama tab Web terbuka dan sedang aktif login, Web UI menyegarkan katalog POS, Inventori, dan Buku Transaksi secara senyap tiap 8 detik. Potongan stok atau restock lewat WhatsApp langsung terlihat di layar Web tanpa menekan refresh.
+
+### C. Sambutan Otomatis Pelanggan Baru (Chat Pertama Kali)
+Pelanggan tidak perlu menghafal format bot:
+- Saat nomor pelanggan baru mengirim chat pribadi pertama kali (misal *"Assalamualaikum"*, *"Halo"*, atau *"Buka gak?"*), bot otomatis membalas pesan sambutan berisi **daftar perintah tersedia**, **seluruh katalog barang & stok real-time dari Web**, serta **contoh format `PESAN#...` siap salin**.
+- Untuk mencegah spam, pelanggan yang sudah disambut (cooldown 6 jam) bila mengirim chat yang tidak dikenali hanya menerima pengingat singkat 3 baris (`menu`, `stok`, `PESAN#...`).
+- Balasan fallback otomatis ini **tidak berjalan di grup WhatsApp maupun chat pribadi admin sendiri**, sehingga aman dipakai di nomor pribadi/toko.
+
+### D. Daftar Lengkap Perintah Chat WhatsApp
+
+#### 1. Perintah Pelanggan & Umum (Pribadi / Grup)
+| Perintah | Fungsi & Dampak ke Sistem | Contoh |
 | :--- | :--- | :--- |
-| `menu` atau `halo` | Siapa saja (Pribadi / Grup) | Menampilkan katalog sembako dan format pemesanan |
-| `stok` | Siapa saja (Pribadi / Grup) | Mengecek sisa stok beras dan minyak secara *real-time* dari MySQL |
-| `PESAN#Nama#Alamat#SKU#Qty`<br/>*Contoh:* `PESAN#Ibu Siti#Jl. Mawar 14#BRS-PREM-5KG#2` | Pelanggan / Anggota Grup | Membuat pesanan baru (*Status: Pending*). **Stok BELUM berkurang** sampai admin menyetujui. |
-| `YA` atau `ACC` atau `KIRIM` | **Khusus Admin Toko** | **Menyetujui pesanan online & memotong stok di database!** Bot otomatis mengirim chat konfirmasi pengiriman ke WhatsApp pembeli. |
-| `TOLAK` atau `BATAL` | **Khusus Admin Toko** | Membatalkan pesanan online (stok tetap utuh). |
-| `OFFLINE#SKU#Qty`<br/>*Contoh:* `OFFLINE#BRS-PREM-5KG#1` | **Khusus Admin Toko** | Mencatat penjualan langsung di toko fisik via **Kasir POS (Shared Database)**. Stok langsung berkurang instan. |
-| `RESTOCK#SKU#Qty`<br/>*Contoh:* `RESTOCK#BRS-PREM-5KG#50` | **Khusus Admin Toko** | Menambah stok sembako toko/gudang secara instan. |
-   * **`YA`** atau **`ACC`** $\rightarrow$ Menyetujui pesanan, memotong stok di MySQL, dan bot otomatis mengirim pesan konfirmasi pengiriman ke WhatsApp pembeli!
-   * **`TOLAK`** $\rightarrow$ Membatalkan pesanan.
-5. **Transaksi Kasir Offline (Khusus Admin):** Ketik `OFFLINE#BRS-PREM-5KG#1` di chat pribadi admin untuk mencatat penjualan langsung di toko fisik (stok langsung terpotong via Kasir POS).
-6. **Restock Instan (Khusus Admin):** Ketik `RESTOCK#BRS-PREM-5KG#50` untuk menambah stok gudang secara instan.
-7. **Dukungan Grup WhatsApp:** Bot dapat dimasukkan ke grup komunitas/RT. Anggota grup dapat memesan di grup, bot me-*mention* pembeli, dan notifikasi persetujuan tetap dikirim privat ke WhatsApp Admin.
+| `menu`, `halo`, `hi`, `katalog`, `harga`, `daftar`, `list`, `start`, `mulai`, `bantuan` | Mengambil seluruh katalog barang real-time dari Web beserta harga, SKU, sisa stok, dan format pesan | `menu` |
+| `stok`, `cek stok`, `!stok` | Menampilkan daftar sisa stok terkini dari database Web (`HABIS (0)` jika stok kosong) | `stok` |
+| `PESAN#Nama#Alamat#SKU#Qty` (atau `ORDER#...`) | Membuat pesanan online baru berstatus `pending` (`HTTP 202 Accepted` + masuk Outbox) dan mengirim notifikasi persetujuan ke chat Admin. **Stok belum dipotong sebelum Admin menyetujui.** | `PESAN#Ibu Siti#Jl. Melati 5#BRS-PREM-5KG#2` |
+
+#### 2. Perintah Khusus Admin Toko (Nomor WA yang Terhubung / Chat ke Diri Sendiri)
+| Perintah | Cara Kerja & Dampak Sinkronisasi ke Web | Contoh |
+| :--- | :--- | :--- |
+| `RESTOCK#SKU#Qty` (bisa juga `TAMBAH#...` atau `KULAKAN#...`) | Memanggil `PATCH /api/v1/barang/{sku}/restock`. **Menambah stok barang di database**, langsung terlihat di katalog Web POS & Kelola Inventori Admin. | `RESTOCK#BRS-PREM-5KG#50` |
+| `KURANGI#SKU#Qty#Alasan` (bisa juga `KURANG#...`; alasan opsional) | Memanggil `PATCH /api/v1/barang/{sku}/kurangi-stok`. **Mengurangi stok karena barang kadaluarsa, pecah, atau rusak** tanpa membuat catatan penjualan kasir. | `KURANGI#TLR-AYM-1KG#2#Kadaluarsa` |
+| `OFFLINE#SKU#Qty` (bisa juga `KASIR#...`) | Memanggil `POST /api/v1/kasir/transaksi` metode tunai. **Mencatat penjualan kasir langsung dari WA**, memotong stok dengan `lockForUpdate()`, dan otomatis muncul di tab **Buku Transaksi Web**. | `OFFLINE#BRS-PREM-5KG#1` |
+| `YA`, `ACC`, `OK`, `KIRIM`, `SETUJU`, `1`, atau `KONFIRMASI#WA-XXXXX` | Memanggil `POST /api/v1/wa/pesanan/{target}/konfirmasi` (default pesanan pending terbaru jika tanpa nomor). **Menyetujui pesanan online, memotong stok di Web**, membalas rincian sisa stok terbaru ke Admin, dan mengirim chat konfirmasi ke WA pembeli. | `YA` atau `KONFIRMASI#WA-ABC123` |
+| `TOLAK`, `BATAL`, `REJECT`, `0`, atau `TOLAK#WA-XXXXX` | Memanggil `POST /api/v1/wa/pesanan/{target}/tolak`. Membatalkan pesanan `pending` tanpa memotong stok dan mengabarkan pembatalan ke pembeli. | `TOLAK` atau `TOLAK#WA-ABC123` |
+
+### E. Variabel Lingkungan Opsional Bot (`wa-bot/index.js`)
+| Variabel | Default | Fungsi |
+| :--- | :--- | :--- |
+| `API_BASE_URL` | `http://127.0.0.1/api/v1` (dalam Docker) / `http://127.0.0.1:8090/api/v1` (di host) | Alamat backend REST API Laravel |
+| `BOT_API_EMAIL` | `admin@warungbeti.com` | Email akun admin yang dipakai bot untuk login Sanctum |
+| `BOT_API_PASSWORD` | `password123` | Password akun API bot |
+| `SESSION_NAME` | `auth_info_baileys` | Nama folder penyimpanan sesi login Baileys di dalam `wa-bot/` |
+
+### F. Troubleshooting Error Bot WA
+1. **Error `Koneksi WhatsApp terputus. Alasan: Connection Failure` / `Anda telah logout`:**
+   - **Penyebab:** Folder sesi lama `wa-bot/auth_info_baileys/` sudah tidak valid atau perangkat dicabut dari menu **Perangkat Tertaut** di HP.
+   - **Solusi:** Hapus folder sesi lama lalu jalankan ulang bot untuk memindai QR Code baru:
+     ```bash
+     rm -rf wa-bot/auth_info_baileys
+     ./vendor/bin/sail exec laravel.test node /var/www/html/wa-bot/index.js
+     ```
+2. **Error `Gagal mengambil katalog` / `401`:**
+   - Pastikan container backend berjalan (`./vendor/bin/sail ps`) dan seeder akun admin sudah dijalankan (`./vendor/bin/sail artisan db:seed`).
+3. **Warning `MessageCounterError` / `bad-request` di terminal:**
+   - Error sinkronisasi pesan antrean lama ini sudah ditahan agar tidak mematikan proses bot; jika bot sudah menampilkan `STATUS: AKTIF`, cukup biarkan tetap berjalan.
 
 ---
 
-## 6. Dokumentasi Endpoint REST API Utama
+## 6. Dokumentasi Endpoint REST API & Hak Akses RBAC
 
-Dokumentasi interaktif dapat diakses melalui **Swagger UI** di: `http://localhost:8083`.
+Dokumentasi interaktif Swagger UI tersedia di `http://localhost:8083`. Untuk daftar rute terbaru (Checkpoint 1 + Checkpoint 2), lihat [`routes/api.php`](./routes/api.php).
 
-### A. Health Check
+### Peta Peran & Penanganan Galat (RFC 9457)
+- **Publik:** `/api/v1/health`, `/api/v1/auth/login`, `/api/v1/wa/pesanan*`
+- **Semua Akun Terautentikasi (`auth:sanctum`):** `/api/v1/auth/me`, `/api/v1/auth/logout`, `GET /api/v1/barang`, `GET /api/v1/barang/{sku}`
+- **Kasir & Admin (`role:kasir,admin`):** `GET/POST /api/v1/kasir/transaksi`, `GET /api/v1/kasir/transaksi/{nomor}`
+- **Khusus Admin (`role:admin`):** `POST /api/v1/barang`, `PATCH /api/v1/barang/{sku}/restock`, `PATCH /api/v1/barang/{sku}/kurangi-stok`, `DELETE /api/v1/barang/{sku}`, serta seluruh modul `/suppliers`, `/pesanan`, `/penerimaan`, `/hutang`
+- **Format Galat:** Permintaan tanpa token mengembalikan `401 Unauthorized`, akses lintas peran mengembalikan `403 Forbidden`, dan stok tidak cukup mengembalikan `422 Unprocessable Entity` dalam format JSON `type`, `title`, `status`, `detail`.
+
+### Contoh Penggunaan API dengan `curl`
 ```bash
-curl -s http://localhost:8090/api/v1/health | jq
-```
+# 1. Login untuk mendapatkan Bearer Token Sanctum
+TOKEN=$(curl -s -X POST http://localhost:8090/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@warungbeti.com","password":"password123"}' | jq -r '.data.token')
 
-### B. Katalog Stok Sembako (Inventori)
-```bash
-# Melihat Daftar Stok Barang
-curl -s http://localhost:8090/api/v1/barang | jq
+# 2. Ambil seluruh daftar barang & stok terkini
+curl -s "http://localhost:8090/api/v1/barang?per_page=100" \
+  -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" | jq
 
-# Restock Stok Barang
+# 3. Restock & Kurangi Stok Kadaluarsa (khusus Admin)
 curl -X PATCH http://localhost:8090/api/v1/barang/BRS-PREM-5KG/restock \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"jumlah": 50}'
-```
 
-### C. Kasir POS (Gaya: Shared Database ACID)
-```bash
+curl -X PATCH http://localhost:8090/api/v1/barang/TLR-AYM-1KG/kurangi-stok \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"jumlah": 2, "alasan": "Kadaluarsa"}'
+
+# 4. Catat Transaksi Kasir POS (Shared Database ACID)
 curl -X POST http://localhost:8090/api/v1/kasir/transaksi \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{
-    "kasir_nama": "Mbak Beti",
+    "kasir_nama": "Mbak Sri",
     "metode_bayar": "tunai",
     "uang_diterima": 200000,
     "items": [
@@ -255,11 +278,8 @@ curl -X POST http://localhost:8090/api/v1/kasir/transaksi \
       {"sku": "MYK-GRG-2L", "qty": 1}
     ]
   }'
-```
 
-### D. Bot WhatsApp (Gaya: Messaging Asinkron via RabbitMQ)
-```bash
-# 1. Pelanggan Mengirim Pesanan (202 Accepted)
+# 5. Pesanan WhatsApp (202 Accepted) & Worker RabbitMQ
 curl -X POST http://localhost:8090/api/v1/wa/pesanan \
   -H "Content-Type: application/json" \
   -d '{
@@ -267,51 +287,18 @@ curl -X POST http://localhost:8090/api/v1/wa/pesanan \
     "nama_pelanggan": "Ibu Siti",
     "alamat_antar": "Jl. Mawar No. 14",
     "metode_bayar": "tunai",
-    "items": [
-      {"sku": "BRS-PREM-5KG", "qty": 2}
-    ]
+    "items": [{"sku": "BRS-PREM-5KG", "qty": 2}]
   }'
 
-# 2. Konfirmasi Pesanan oleh Admin (Memotong Stok)
 curl -X POST http://localhost:8090/api/v1/wa/pesanan/latest/konfirmasi
-
-# 3. Publish Event Outbox ke RabbitMQ
 ./vendor/bin/sail artisan pengadaan:kirim-outbox
-
-# 4. Konsumsi Antrean RabbitMQ
 ./vendor/bin/sail artisan wa:proses-pesanan --timeout=5
-```
-
-### E. Pengadaan Supplier (Kulakan Restock & Utang Dagang)
-```bash
-# Mendaftarkan Supplier Baru
-curl -X POST http://localhost:8090/api/v1/suppliers \
-  -H "Content-Type: application/json" \
-  -d '{
-    "kode_supplier": "SUP-001",
-    "nama": "PT Sumber Sembako Utama",
-    "kontak": "081234567890",
-    "limit_kredit": 20000000
-  }'
-
-# Penerimaan Barang Kulakan (Otomatis Menambah Stok Toko & Terbit Faktur Utang)
-curl -X POST http://localhost:8090/api/v1/pesanan/1/terima-barang \
-  -H "Content-Type: application/json" \
-  -d '{
-    "penerima": "Mang Udin (Gudang)",
-    "catatan": "Barang utuh tidak cacat",
-    "items": [
-      {"sku": "BRS-PREM-5KG", "jumlah_diterima": 50}
-    ]
-  }'
 ```
 
 ---
 
 ## 7. Kesimpulan Arsitektur Integrasi
 
-Proyek ini mendemonstrasikan keunggulan arsitektur integrasi sistem modern:
-1. **Shared Database** memberikan performa instan dan konsistensi kuat (*ACID*) untuk transaksi kasir toko fisik dengan *Pessimistic Row-Locking* yang mencegah *overselling*.
-2. **Messaging Pattern (RabbitMQ)** memberikan ketahanan (*resilience*) dan skalabilitas bagi kanal pemesanan WhatsApp daring tanpa risiko memblokir basis data kasir toko.
-3. **Transactional Outbox Pattern** menjamin pesan event ke broker tidak akan hilang (*guaranteed at-least-once delivery*) bebas dari *dual-write hazard*.
-4. **Alur Persetujuan & Bot Multi-Device** memberikan kendali operasional penuh bagi pemilik warung untuk menyetujui pengiriman barang dan menjaga sinkronisasi stok daring dengan stok fisik secara akurat.
+1. **Shared Database (`barang`)** menjaga konsistensi stok *real-time* antara Kasir POS, Kelola Inventori Web, dan Bot WhatsApp melalui transaksi ACID serta *Pessimistic Row-Locking* (`lockForUpdate()`).
+2. **Messaging (RabbitMQ + Transactional Outbox)** menjaga keandalan pengiriman event asinkron tanpa memblokir balasan cepat ke Bot WhatsApp (`202 Accepted`).
+3. **Autentikasi Sanctum + RBAC** melindungi seluruh endpoint sensitif di sisi server sehingga keamanan tidak bergantung pada penyembunyian menu di tampilan web.

@@ -18,10 +18,12 @@ Dokumen ini mendefinisikan spesifikasi kontrak pesan asinkron (*Domain Events*) 
 
 | Komponen | Nama di RabbitMQ | Tipe / Driver | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **Exchange** | `warung.pengadaan.events` | `topic` / `direct` | Pusat distribusi domain event warung |
-| **Dead Letter Exchange (DLX)** | `warung.pengadaan.dlx` | `direct` | Menampung pesan gagal olah / poison message |
-| **Worker Queue (WA)** | `wa.pesanan.masuk.queue` | `quorum` / standard | Antrean konsumsi pesanan daring |
-| **Worker Queue (Pembukuan)** | `pembukuan.jurnal.queue` | `quorum` / standard | Antrean pencatatan jurnal kas & stok |
+| **Exchange Utama** | `warung.pengadaan.events` | `topic` | Pusat distribusi domain event warung |
+| **Dead Letter Exchange (DLX)** | `warung.pengadaan.dlx` | `fanout` | Menerima pesan gagal olah dari seluruh antrean |
+| **Dead Letter Queue (DLQ)** | `pengadaan.audit.dlq` | `classic` (durable) | Menampung pesan bermasalah untuk audit / retry |
+| **Worker Queue (WA)** | `wa.pesanan-antrean` | `classic` (durable) | Antrean konsumsi pesanan daring (`wa.pesanan.*`) |
+| **Worker Queue (Gudang)** | `gudang.masuk` | `classic` (durable) | Antrean konfirmasi PO & penerimaan barang (`pengadaan.po.*`, `pengadaan.barang.*`) |
+| **Worker Queue (Keuangan)** | `keuangan.buku-hutang` | `classic` (durable) | Antrean buku hutang (`pengadaan.po.dikonfirmasi`, `pengadaan.hutang.*`) |
 
 ---
 

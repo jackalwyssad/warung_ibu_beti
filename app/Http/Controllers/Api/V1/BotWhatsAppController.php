@@ -131,7 +131,7 @@ class BotWhatsAppController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => "Pesanan {$nomor} berhasil disetujui & dikonfirmasi oleh Admin. Stok online/gudang telah resmi dipotong.",
-                'data' => $pesanan->fresh(['items']),
+                'data' => $pesanan->fresh(['items.barang']),
             ]);
         } catch (StokTidakMencukupiException $e) {
             return response()->json([

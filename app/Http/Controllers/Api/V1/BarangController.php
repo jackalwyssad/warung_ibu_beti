@@ -24,9 +24,11 @@ class BarangController extends Controller
             });
         }
 
+        $perPage = max(1, min((int) $request->query('per_page', 15), 100));
+
         return response()->json([
             'status' => 'success',
-            'data' => $query->latest()->paginate(15),
+            'data' => $query->latest()->paginate($perPage),
         ]);
     }
 

@@ -880,7 +880,9 @@
 
                 // 401 Unauthorized (Tanpa token atau token tidak valid)
                 if (response.status === 401) {
-                    showEvalModal('HTTP 401 Unauthorized', json.detail || json.message || 'Token otentikasi tidak ada atau tidak valid.', json, 'crimson');
+                    if (!options.silent) {
+                        showEvalModal('HTTP 401 Unauthorized', json.detail || json.message || 'Token otentikasi tidak ada atau tidak valid.', json, 'crimson');
+                    }
                     if (!options.isTest) {
                         triggerLogout(false);
                     }
@@ -889,19 +891,25 @@
 
                 // 403 Forbidden (Akses hak role ditolak)
                 if (response.status === 403) {
-                    showEvalModal('HTTP 403 Forbidden (Akses Ditolak)', json.detail || 'Role pengguna tidak memiliki izin mengakses sumber daya ini.', json, 'amber');
+                    if (!options.silent) {
+                        showEvalModal('HTTP 403 Forbidden (Akses Ditolak)', json.detail || 'Role pengguna tidak memiliki izin mengakses sumber daya ini.', json, 'amber');
+                    }
                     return { ok: false, status: 403, data: json };
                 }
 
                 // 422 Unprocessable (Validasi atau stok tidak cukup)
                 if (response.status === 422) {
-                    showEvalModal('HTTP 422 ' + (json.title || 'Validasi Gagal'), json.detail || 'Data tidak memenuhi syarat bisnis.', json, 'crimson');
+                    if (!options.silent) {
+                        showEvalModal('HTTP 422 ' + (json.title || 'Validasi Gagal'), json.detail || 'Data tidak memenuhi syarat bisnis.', json, 'crimson');
+                    }
                     return { ok: false, status: 422, data: json };
                 }
 
                 return { ok: response.ok, status: response.status, data: json };
             } catch (err) {
-                renderToast('Koneksi jaringan terputus: ' + err.message, 'crimson');
+                if (!options.silent) {
+                    renderToast('Koneksi jaringan terputus: ' + err.message, 'crimson');
+                }
                 return { ok: false, status: 500, error: err };
             }
         }
@@ -1069,12 +1077,12 @@
         // ==========================================
         // KATALOG & POS WORKSPACE
         // ==========================================
-        async function loadPosCatalog() {
-            let url = '/api/v1/barang?';
+        async function loadPosCatalog(requestOptions = {}) {
+            let url = '/api/v1/barang?per_page=100&';
             if (appState.filterCategory) url += `kategori=${encodeURIComponent(appState.filterCategory)}&`;
             if (appState.filterSearch) url += `q=${encodeURIComponent(appState.filterSearch)}&`;
 
-            const res = await requestApi(url);
+            const res = await requestApi(url, requestOptions);
             if (res.ok) {
                 appState.catalog = res.data.data?.data || res.data.data || [];
                 renderPosGrid();
@@ -1369,7 +1377,7 @@
         // ==========================================
         // BUKU TRANSAKSI
         // ==========================================
-        async function loadBukuData() {
+        async function loadBukuData(requestOptions = {}) {
             let url = '/api/v1/kasir/transaksi?';
             const date = document.getElementById('filterDate')?.value;
             const pay = document.getElementById('filterPayMethod')?.value;
@@ -1377,7 +1385,7 @@
             if (date) url += `tanggal=${encodeURIComponent(date)}&`;
             if (pay) url += `metode_bayar=${encodeURIComponent(pay)}&`;
 
-            const res = await requestApi(url);
+            const res = await requestApi(url, requestOptions);
             if (res.ok) {
                 const list = res.data.data?.data || res.data.data || [];
                 renderBukuTable(list);
@@ -1462,8 +1470,8 @@
         // ==========================================
         // KELOLA INVENTORI (ADMIN ONLY)
         // ==========================================
-        async function loadInventoriData() {
-            const res = await requestApi('/api/v1/barang');
+        async function loadInventoriData(requestOptions = {}) {
+            const res = await requestApi('/api/v1/barang?per_page=100', requestOptions);
             if (res.ok) {
                 const list = res.data.data?.data || res.data.data || [];
                 renderInventoriTable(list);
@@ -1683,6 +1691,23 @@
                 toast.remove();
             }, 3500);
         }
+
+        // Sinkronisasi otomatis ringan setiap 8 detik agar perubahan stok dari Bot WA langsung terlihat di Web
+        setInterval(() => {
+            if (!appState.token || document.visibilityState !== 'visible') {
+                return;
+            }
+            if (document.querySelector('[role="dialog"]:not(.hidden)')) {
+                return;
+            }
+            if (appState.activeTab === 'pos') {
+                loadPosCatalog({ silent: true });
+            } else if (appState.activeTab === 'inventori') {
+                loadInventoriData({ silent: true });
+            } else if (appState.activeTab === 'buku') {
+                loadBukuData({ silent: true });
+            }
+        }, 8000);
     </script>
 </body>
 </html>

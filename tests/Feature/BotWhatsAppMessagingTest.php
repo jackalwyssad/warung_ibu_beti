@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Barang;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class BotWhatsAppMessagingTest extends TestCase
@@ -66,5 +68,61 @@ class BotWhatsAppMessagingTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('title', 'Stok Tidak Mencukupi');
+    }
+
+    public function test_katalog_dan_stok_bot_whatsapp_tersinkronisasi_dengan_web(): void
+    {
+        User::factory()->create([
+            'email' => 'admin@warungbeti.com',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+
+        // Buat 18 barang untuk memastikan pagination per_page=100 mengembalikan semua barang web
+        for ($i = 1; $i <= 18; $i++) {
+            Barang::create([
+                'sku' => sprintf('BRG-%03d', $i),
+                'nama_barang' => "Barang Sembako {$i}",
+                'stok' => 25,
+                'harga_jual' => 10000 + ($i * 500),
+                'satuan' => 'pcs',
+            ]);
+        }
+
+        // 1. Login Bearer token seperti wa-bot/index.js
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'email' => 'admin@warungbeti.com',
+            'password' => 'password123',
+        ]);
+        $loginRes->assertStatus(200);
+        $token = $loginRes->json('data.token');
+
+        // 2. Bot & Web mengambil katalog lengkap
+        $catalogRes = $this->withToken($token)->getJson('/api/v1/barang?per_page=100');
+        $catalogRes->assertStatus(200)
+            ->assertJsonCount(18, 'data.data');
+
+        // 3. Buat pesanan WhatsApp lalu konfirmasi admin
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Siti Aminah',
+            'alamat_antar' => 'Jl. Merdeka 10',
+            'metode_bayar' => 'tunai',
+            'items' => [
+                ['sku' => 'BRG-001', 'qty' => 4],
+            ],
+        ]);
+        $pesanRes->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        $konfirmRes = $this->postJson("/api/v1/wa/pesanan/{$nomorWa}/konfirmasi");
+        $konfirmRes->assertStatus(200)
+            ->assertJsonPath('data.status', 'diproses')
+            ->assertJsonPath('data.items.0.barang.stok', 21);
+
+        // 4. Web UI mengecek sisa stok barang yang sama via Bearer Token -> harus persis 21
+        $webBarangRes = $this->withToken($token)->getJson('/api/v1/barang/BRG-001');
+        $webBarangRes->assertStatus(200)
+            ->assertJsonPath('data.stok', 21);
     }
 }

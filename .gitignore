@@ -27,6 +27,9 @@ Thumbs.db
 _ide_helper.php
 *.pdf
 *.pptx
+*.docx
+pdf_page_*.png
+LAPORAN_CHECKPOINT_2_TERISI.md
 
 *.py
 __pycache__/
