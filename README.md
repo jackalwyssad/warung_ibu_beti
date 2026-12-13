@@ -12,15 +12,34 @@
 
 ---
 
+## Ringkasan Fitur & Panduan Cepat Evaluasi (Untuk Dosen)
+
+Setelah proyek dijalankan (`http://localhost:8090`), penguji dapat langsung masuk memakai tombol **Akun Demo 1-Klik** (`kasir@warungbeti.com` atau `admin@warungbeti.com`, kata sandi `password123`) tanpa konfigurasi tambahan:
+
+- **Web Aplikasi Utama:** `http://localhost:8090` (Kasir POS, Buku Transaksi, Inventori + Kategori, Pengadaan, dan Tombol Uji 401/403)
+- **Swagger UI (Kontrak OpenAPI 3.1):** `http://localhost:8083`
+- **RabbitMQ Management Dashboard:** `http://localhost:15676` (user `beti`, password `rahasia123`)
+
+| Modul / Kanal | Peran | Fitur Utama yang Dapat Diuji |
+| :--- | :--- | :--- |
+| **Kasir POS** | Kasir & Admin | Filter kategori dinamis & pencarian SKU, input jumlah barang manual di keranjang (validasi batas stok real-time + tombol `-`/`+`), pembayaran Tunai (preset nominal & kembalian otomatis) / QRIS simulasi, cetak struk thermal, serta pemotongan stok atomik (`lockForUpdate`). |
+| **Buku Transaksi** | Kasir & Admin | Ringkasan total transaksi & omset seluruh halaman, filter periode (`Semua tanggal`, `Satu tanggal`, `Rentang bulan`, `Rentang tahun` zona WIB) & metode bayar, paginasi, rincian nota, serta tombol **Unduh Excel (`.xlsx`)** (`GET /api/v1/kasir/transaksi/ekspor`). |
+| **Kelola Inventori & Kategori** | Khusus Admin | Restock, kurangi stok kadaluarsa/rusak, tambah/hapus master barang, serta modal **Kelola Kategori Dinamis** (tambah/hapus kategori yang otomatis sinkron ke POS dan Bot WA). |
+| **Pengadaan Web** | Khusus Admin | Tambah pemasok (termasuk limit kredit), buat draft PO multi-item, konfirmasi PO (validasi limit kredit), catat penerimaan barang parsial maupun lengkap, serta pantau riwayat penerimaan & sisa utang tempo. |
+| **Keamanan & Uji RFC 9457** | Toolbar Atas | Tombol **Uji Error 401** (request tanpa token) dan **Uji Error 403** (Kasir memanggil endpoint Admin) yang langsung menampilkan respons JSON resmi berformat RFC 9457 Problem Details. |
+| **Bot WhatsApp (`wa-bot/index.js`)** | Pelanggan & Admin | Sambutan otomatis chat pertama, `menu`, `kategori`, `menu <kategori>`, `stok`, `PESAN#...`, perintah Admin (`OFFLINE#`, `RESTOCK#`, `KURANGI#`, `YA`/`ACC`, `TOLAK` auto-hide), serta pembatalan otomatis pesanan `pending` saat stok habis di toko fisik. |
+
+---
+
 ## Berkas Penting di Repositori
 
-1. **Antarmuka Web Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php)  
-   Layanan Login & RBAC, Kasir POS, Buku Transaksi (filter tanggal & metode bayar), Kelola Inventori Admin (Restock, Kurangi Stok Kadaluarsa, Tambah/Hapus Barang, Kelola Kategori Dinamis), Toolbar Uji 401/403, serta sinkronisasi latar belakang setiap 8 detik agar perubahan stok dari Bot WA langsung tampil di Web.
+1. **Antarmuka Web Terpadu (Single Page App):** [`resources/views/app.blade.php`](./resources/views/app.blade.php), [`resources/views/pengadaan.blade.php`](./resources/views/pengadaan.blade.php), dan [`public/pengadaan.js`](./public/pengadaan.js)  
+   Layanan Login & RBAC, Kasir POS (input jumlah manual & filter kategori dinamis), Buku Transaksi (filter harian/bulanan/tahunan WIB, paginasi & Unduh Excel `.xlsx`), Kelola Inventori & Kategori Dinamis, Tab Pengadaan Web (Supplier, PO, Penerimaan Parsial/Lengkap, Utang Tempo), Toolbar Uji 401/403, serta sinkronisasi latar belakang setiap 8 detik.
 2. **Microservice Bot WhatsApp (Baileys Node.js):** [`wa-bot/index.js`](./wa-bot/index.js)  
    Bot WhatsApp multi-device tersinkronisasi 1:1 dengan database Web menggunakan Sanctum Bearer Token, sambutan otomatis untuk pelanggan baru, perintah Admin (`RESTOCK#`, `KURANGI#`, `OFFLINE#`, `YA`/`ACC`, `TOLAK` dengan auto-hide & alasan), serta *polling* otomatis untuk menolak pesanan WA `pending` ketika stok habis dibeli lewat Kasir Web / Kelola Stok.
-3. **Kontrak API (OpenAPI 3.1):** [`openapi.yaml`](./openapi.yaml) & Rute Aktif Laravel: [`routes/api.php`](./routes/api.php)
+3. **Kontrak API (OpenAPI 3.1):** [`openapi.yaml`](./openapi.yaml) (774 baris, OpenAPI 3.1.0, lolos Spectral lint 0 warning/error) & Rute Aktif Laravel: [`routes/api.php`](./routes/api.php)
 4. **Kontrak Event Asinkron RabbitMQ:** [`KONTRAK_EVENT.md`](./KONTRAK_EVENT.md)
-5. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (39 test case, 168 assertions)
+5. **Pengujian Otomatis (PHPUnit):** [`tests/Feature/`](./tests/Feature/) (44 test case, 213 assertions)
 
 > Catatan: File presentasi (`.pptx`), dokumen/laporan hasil generate (`.pdf`/`.docx`), skrip generator (`.py`), catatan demo (`LANGKAH_DEMO_*.txt`), folder `wa-bot/node_modules/`, dan sesi login WhatsApp pribadi (`wa-bot/auth_info_baileys/`) sengaja dikecualikan di `.gitignore` agar repositori tetap bersih dan aman.
 
@@ -49,7 +68,7 @@ flowchart TB
 
     subgraph CoreService ["2. Layanan Inti Aplikasi & Microservice"]
         direction TB
-        WebUI["Web SPA (app.blade.php)\nAuto-Sync 8 Detik"]
+        WebUI["Web SPA (app & pengadaan)\nAuto-Sync 8 Detik"]
         APILaravel["Backend Laravel REST API\n(Sanctum Auth + RBAC)"]
         WABot["Microservice Bot WhatsApp\n(wa-bot/index.js Baileys)"]
         OutboxWorker["Outbox Publisher Worker\n(pengadaan:kirim-outbox)"]
@@ -58,7 +77,7 @@ flowchart TB
 
     subgraph DataStore ["3. Shared Database MySQL (Port 3309)"]
         direction TB
-        TBarang[("Tabel barang\n(Katalog & Stok Tunggal)")]
+        TBarang[("Tabel kategori & barang\n(Katalog & Stok Tunggal)")]
         TKasir[("Tabel transaksi_kasir & pembayaran")]
         TWa[("Tabel pesanan_wa & item_pesanan_wa")]
         TOutbox[("Tabel outbox_kirim")]
@@ -153,9 +172,9 @@ Seeder otomatis membuat:
 ```bash
 ./vendor/bin/sail artisan test --compact
 ```
-Hasil terverifikasi: **39 tests passed (168 assertions)**.
+Hasil terverifikasi: **44 tests passed (213 assertions)**.
 
-Audit kontrak OpenAPI 3.1:
+Audit kontrak OpenAPI 3.1 (`openapi.yaml`, 774 baris, hasil: 0 warning/error):
 ```bash
 ./vendor/bin/sail npx @stoplight/spectral-cli lint openapi.yaml --fail-severity=warn
 ```
@@ -265,9 +284,9 @@ Dokumentasi interaktif Swagger UI tersedia di `http://localhost:8083`. Untuk daf
 
 ### Peta Peran & Penanganan Galat (RFC 9457)
 - **Publik:** `/api/v1/health`, `/api/v1/auth/login`, `/api/v1/wa/pesanan*`
-- **Semua Akun Terautentikasi (`auth:sanctum`):** `/api/v1/auth/me`, `/api/v1/auth/logout`, `GET /api/v1/barang`, `GET /api/v1/barang/{sku}`
-- **Kasir & Admin (`role:kasir,admin`):** `GET/POST /api/v1/kasir/transaksi`, `GET /api/v1/kasir/transaksi/{nomor}`
-- **Khusus Admin (`role:admin`):** `POST /api/v1/barang`, `PATCH /api/v1/barang/{sku}/restock`, `PATCH /api/v1/barang/{sku}/kurangi-stok`, `DELETE /api/v1/barang/{sku}`, antrean auto-cancel Bot WA (`GET /api/v1/wa/notifikasi-batal` dan `POST /api/v1/wa/notifikasi-batal/{id}/terkirim`), serta seluruh modul `/suppliers`, `/pesanan`, `/penerimaan`, `/hutang`
+- **Semua Akun Terautentikasi (`auth:sanctum`):** `/api/v1/auth/me`, `/api/v1/auth/logout`, `GET /api/v1/kategori`, `GET /api/v1/barang`, `GET /api/v1/barang/{sku}`
+- **Kasir & Admin (`role:kasir,admin`):** `GET/POST /api/v1/kasir/transaksi` (filter tanggal/rentang WIB & paginasi), `GET /api/v1/kasir/transaksi/ekspor` (unduh `buku-transaksi.xlsx`), `GET /api/v1/kasir/transaksi/{nomor}`
+- **Khusus Admin (`role:admin`):** `POST /api/v1/kategori`, `DELETE /api/v1/kategori/{slug}`, `POST /api/v1/barang`, `PATCH /api/v1/barang/{sku}/restock`, `PATCH /api/v1/barang/{sku}/kurangi-stok`, `DELETE /api/v1/barang/{sku}`, antrean auto-cancel Bot WA (`GET /api/v1/wa/notifikasi-batal` dan `POST /api/v1/wa/notifikasi-batal/{id}/terkirim`), serta seluruh modul `/suppliers`, `/pesanan`, `/penerimaan`, `/hutang`
 - **Format Galat:** Permintaan tanpa token mengembalikan `401 Unauthorized`, akses lintas peran mengembalikan `403 Forbidden`, dan stok tidak cukup mengembalikan `422 Unprocessable Entity` dalam format JSON `type`, `title`, `status`, `detail`.
 
 ### Contoh Penggunaan API dengan `curl`
@@ -297,7 +316,7 @@ curl -X PATCH http://localhost:8090/api/v1/barang/TLR-AYM-1KG/kurangi-stok \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"jumlah": 2, "alasan": "Kadaluarsa"}'
 
-# 4. Catat Transaksi Kasir POS (Shared Database ACID)
+# 4. Catat Transaksi Kasir POS, Filter Buku Transaksi & Unduh Excel
 curl -X POST http://localhost:8090/api/v1/kasir/transaksi \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{
@@ -309,6 +328,12 @@ curl -X POST http://localhost:8090/api/v1/kasir/transaksi \
       {"sku": "MYK-GRG-2L", "qty": 1}
     ]
   }'
+
+curl -s "http://localhost:8090/api/v1/kasir/transaksi?tanggal_awal=2025-12-01&tanggal_akhir=2026-12-31" \
+  -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" | jq
+
+curl -s "http://localhost:8090/api/v1/kasir/transaksi/ekspor?tanggal_awal=2025-12-01&tanggal_akhir=2026-12-31" \
+  -H "Authorization: Bearer $TOKEN" -o buku-transaksi.xlsx
 
 # 5. Pesanan WhatsApp (202 Accepted) & Worker RabbitMQ
 curl -X POST http://localhost:8090/api/v1/wa/pesanan \

@@ -140,10 +140,15 @@
                         </button>
 
                         <!-- Menu Khusus Admin (Otomatis disembunyikan untuk Kasir) -->
-                        <button onclick="switchView('inventori')" id="btnTabInventori" role="tab" aria-selected="false" class="admin-only hidden px-3.5 py-2 rounded text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 items-center gap-2 transition">
+                        <button onclick="switchView('inventori')" id="btnTabInventori" role="tab" aria-selected="false" class="admin-only hidden flex items-center gap-2 rounded px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                             <i class="fa-solid fa-boxes-stacked text-amber-700" aria-hidden="true"></i>
                             <span>Kelola Stok Inventori</span>
                             <span class="bg-amber-100 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded border border-amber-300 ml-1">Admin</span>
+                        </button>
+
+                        <button type="button" onclick="switchView('pengadaan')" id="btnTabPengadaan" role="tab" aria-controls="pengadaanSection" aria-selected="false" class="admin-only hidden flex items-center gap-2 rounded px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                            <i class="fa-solid fa-truck" aria-hidden="true"></i>
+                            <span>Pengadaan</span>
                         </button>
                     </div>
                 </div>
@@ -179,9 +184,10 @@
 
         <!-- Sub-bar Mobile -->
         <div class="md:hidden border-t border-slate-200 px-4 py-2 flex space-x-2 bg-slate-50">
-            <button onclick="switchView('pos')" class="flex-1 py-1.5 text-xs font-bold text-center rounded bg-emerald-700 text-white shadow-xs">Kasir POS</button>
-            <button onclick="switchView('buku')" class="flex-1 py-1.5 text-xs font-semibold text-center rounded bg-white text-slate-700 border border-slate-300">Buku Trx</button>
-            <button onclick="switchView('inventori')" id="btnTabInventoriMobile" class="admin-only hidden flex-1 py-1.5 text-xs font-semibold text-center rounded bg-white text-slate-700 border border-slate-300">Inventori</button>
+            <button onclick="switchView('pos')" id="btnTabPosMobile" aria-pressed="true" class="flex-1 py-1.5 text-xs font-bold text-center rounded bg-emerald-700 text-white shadow-xs">Kasir POS</button>
+            <button onclick="switchView('buku')" id="btnTabBukuMobile" aria-pressed="false" class="flex-1 py-1.5 text-xs font-semibold text-center rounded bg-white text-slate-700 border border-slate-300">Buku Trx</button>
+            <button onclick="switchView('inventori')" id="btnTabInventoriMobile" aria-pressed="false" class="admin-only hidden flex-1 py-1.5 text-xs font-semibold text-center rounded bg-white text-slate-700 border border-slate-300">Inventori</button>
+            <button type="button" onclick="switchView('pengadaan')" id="btnTabPengadaanMobile" aria-controls="pengadaanSection" aria-pressed="false" class="admin-only hidden flex-1 py-1.5 text-xs font-semibold text-center rounded bg-white text-slate-700 border border-slate-300">Pengadaan</button>
         </div>
     </nav>
 
@@ -398,30 +404,59 @@
                 </div>
             </div>
 
-            <!-- Filter Tanggal & Metode Bayar -->
-            <div class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3 justify-between items-center">
-                <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                    <div class="flex items-center space-x-1.5">
-                        <label for="filterDate" class="text-xs font-bold text-slate-600">Tanggal:</label>
-                        <input type="date" id="filterDate" onchange="loadBukuData()" class="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-xs text-slate-800 focus:bg-white focus:border-emerald-600">
+            <form id="bukuFilterForm" onsubmit="terapkanBukuFilter(event)" class="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label for="bukuPeriode" class="mb-1 block text-xs font-bold text-slate-600">Periode</label>
+                        <select id="bukuPeriode" onchange="tampilkanBukuPeriode()" class="rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                            <option value="semua">Semua tanggal</option>
+                            <option value="harian">Satu tanggal</option>
+                            <option value="bulanan">Rentang bulan</option>
+                            <option value="tahunan">Rentang tahun</option>
+                        </select>
                     </div>
-                    <div class="flex items-center space-x-1.5">
-                        <label for="filterPayMethod" class="text-xs font-bold text-slate-600">Metode:</label>
-                        <select id="filterPayMethod" onchange="loadBukuData()" class="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-xs text-slate-800 focus:bg-white focus:border-emerald-600">
-                            <option value="">Semua Metode</option>
+                    <div data-buku-periode="harian" class="hidden">
+                        <label for="filterDate" class="mb-1 block text-xs font-bold text-slate-600">Tanggal</label>
+                        <input type="date" id="filterDate" min="1000-01-01" max="9999-12-31" required disabled class="rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                    </div>
+                    <div data-buku-periode="bulanan" class="hidden flex flex-wrap gap-3">
+                        <div>
+                            <label for="bukuBulanAwal" class="mb-1 block text-xs font-bold text-slate-600">Dari bulan</label>
+                            <input type="month" id="bukuBulanAwal" min="1000-01" max="9999-12" placeholder="YYYY-MM" pattern="[1-9][0-9]{3}-(0[1-9]|1[0-2])" required disabled class="rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                        </div>
+                        <div>
+                            <label for="bukuBulanAkhir" class="mb-1 block text-xs font-bold text-slate-600">Sampai bulan</label>
+                            <input type="month" id="bukuBulanAkhir" min="1000-01" max="9999-12" placeholder="YYYY-MM" pattern="[1-9][0-9]{3}-(0[1-9]|1[0-2])" required disabled class="rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                        </div>
+                    </div>
+                    <div data-buku-periode="tahunan" class="hidden flex flex-wrap gap-3">
+                        <div>
+                            <label for="bukuTahunAwal" class="mb-1 block text-xs font-bold text-slate-600">Dari tahun</label>
+                            <input type="number" id="bukuTahunAwal" min="1000" max="9999" placeholder="2025" required disabled class="w-28 rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                        </div>
+                        <div>
+                            <label for="bukuTahunAkhir" class="mb-1 block text-xs font-bold text-slate-600">Sampai tahun</label>
+                            <input type="number" id="bukuTahunAkhir" min="1000" max="9999" placeholder="2026" required disabled class="w-28 rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="filterPayMethod" class="mb-1 block text-xs font-bold text-slate-600">Metode bayar</label>
+                        <select id="filterPayMethod" class="rounded border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+                            <option value="">Semua metode</option>
                             <option value="tunai">Tunai</option>
                             <option value="qris">QRIS</option>
                         </select>
                     </div>
-                    <button onclick="clearBukuFilter()" class="px-3 py-1 text-xs font-semibold rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                        Reset Filter
+                    <button type="submit" class="rounded bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-black transition">Terapkan</button>
+                    <button type="button" onclick="clearBukuFilter()" class="rounded px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">Reset</button>
+                    <button type="button" id="bukuExport" onclick="eksporBukuTransaksi()" disabled class="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 md:ml-auto transition">
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                        <span>Unduh Excel</span>
                     </button>
                 </div>
-                <button onclick="loadBukuData()" class="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded text-xs font-bold flex items-center gap-1.5 self-end md:self-auto transition">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                    <span>Segarkan Data</span>
-                </button>
-            </div>
+                <p id="bukuFilterError" role="alert" class="hidden text-xs font-semibold text-rose-800"></p>
+                <p id="bukuFilterAktif" role="status" class="text-xs text-slate-600"></p>
+            </form>
 
             <!-- Tabel Riwayat Penjualan -->
             <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
@@ -445,6 +480,13 @@
                 </div>
                 <div id="bukuEmptyAlert" class="hidden p-10 text-center text-slate-500">
                     <p class="text-xs font-bold">Belum ada riwayat transaksi pada filter ini.</p>
+                </div>
+                <div id="bukuPagination" class="hidden flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">
+                    <span id="bukuPageInfo" class="text-xs text-slate-600"></span>
+                    <div class="flex gap-2">
+                        <button type="button" id="bukuPrev" onclick="gantiHalamanBuku(-1)" class="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Sebelumnya</button>
+                        <button type="button" id="bukuNext" onclick="gantiHalamanBuku(1)" class="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Berikutnya</button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -495,6 +537,8 @@
                 </div>
             </div>
         </section>
+
+        @include('pengadaan')
     </main>
 
     <!-- ======================================================== -->
@@ -884,6 +928,20 @@
             targetRestockSku: null,
             targetKurangSku: null,
             targetHapusSku: null,
+            checkoutPending: false,
+            bukuFilter: {
+                periode: 'semua',
+                tanggal: '',
+                bulanAwal: '',
+                bulanAkhir: '',
+                tahunAwal: '',
+                tahunAkhir: '',
+                metode: '',
+            },
+            bukuPage: 1,
+            bukuLastPage: 1,
+            bukuTotal: 0,
+            bukuExporting: false,
         };
 
         // Jam Sistem
@@ -910,8 +968,10 @@
         // Fetch Wrapper Terpadu dengan Header Bearer Sanctum
         async function requestApi(endpoint, options = {}) {
             const headers = {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
+                'Accept': options.download
+                    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json'
+                    : 'application/json',
+                ...(options.download ? {} : { 'Content-Type': 'application/json' }),
                 ...(options.headers || {}),
             };
 
@@ -921,7 +981,9 @@
 
             try {
                 const response = await fetch(endpoint, { ...options, headers });
-                const json = await response.json().catch(() => ({}));
+                const json = response.ok && options.download
+                    ? await response.blob()
+                    : await response.json().catch(() => ({}));
 
                 // 401 Unauthorized (Tanpa token atau token tidak valid)
                 if (response.status === 401) {
@@ -970,6 +1032,7 @@
                     setTimeout(() => {
                         if (q.get('view') === 'buku') switchView('buku');
                         if (q.get('view') === 'inventori') switchView('inventori');
+                        if (q.get('view') === 'pengadaan') switchView('pengadaan');
                         if (q.get('mock_cart')) {
                             addCartItem('BRS-PREM-5KG');
                             addCartItem('MYK-GRG-2L');
@@ -1021,47 +1084,62 @@
             document.getElementById('posSection').classList.add('hidden');
             document.getElementById('bukuSection').classList.add('hidden');
             document.getElementById('inventoriSection').classList.add('hidden');
+            document.getElementById('pengadaanSection')?.classList.add('hidden');
+            window.pengadaan?.reset();
             document.getElementById('loginSection').classList.remove('hidden');
         }
 
         function switchView(tab) {
+            if (['inventori', 'pengadaan'].includes(tab) && appState.user?.role !== 'admin') {
+                return;
+            }
+
             appState.activeTab = tab;
             document.getElementById('posSection').classList.add('hidden');
             document.getElementById('bukuSection').classList.add('hidden');
             document.getElementById('inventoriSection').classList.add('hidden');
+            document.getElementById('pengadaanSection')?.classList.add('hidden');
 
-            const resetBtn = (id) => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.className = 'px-3.5 py-2 rounded text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition';
-                    el.setAttribute('aria-selected', 'false');
+            const isAdmin = appState.user?.role === 'admin';
+            for (const [name, label] of [['pos', 'Pos'], ['buku', 'Buku'], ['inventori', 'Inventori'], ['pengadaan', 'Pengadaan']]) {
+                const button = document.getElementById(`btnTab${label}`);
+                const adminRestricted = name === 'inventori' || name === 'pengadaan';
+                const active = tab === name;
+                if (button) {
+                    button.className = `${adminRestricted ? `admin-only ${isAdmin ? 'flex' : 'hidden flex'} ` : 'flex '}items-center gap-2 rounded px-3.5 py-2 text-xs transition ${
+                        active
+                            ? 'font-bold text-emerald-800 bg-emerald-50 border border-emerald-300'
+                            : 'font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`;
+                    button.setAttribute('aria-selected', String(active));
                 }
-            };
 
-            resetBtn('btnTabPos');
-            resetBtn('btnTabBuku');
-            resetBtn('btnTabInventori');
+                const mobileButton = document.getElementById(`btnTab${label}Mobile`);
+                if (mobileButton) {
+                    mobileButton.className = `${adminRestricted ? `admin-only ${isAdmin ? '' : 'hidden '}` : ''}flex-1 py-1.5 text-xs text-center rounded transition ${
+                        active
+                            ? 'bg-emerald-700 font-bold text-white shadow-xs'
+                            : 'bg-white font-semibold text-slate-700 border border-slate-300'
+                    }`;
+                    mobileButton.setAttribute('aria-pressed', String(active));
+                }
+            }
 
             if (tab === 'pos') {
                 document.getElementById('posSection').classList.remove('hidden');
-                const b = document.getElementById('btnTabPos');
-                b.className = 'px-3.5 py-2 rounded text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center gap-2 transition';
-                b.setAttribute('aria-selected', 'true');
                 loadCategories({ silent: true });
                 loadPosCatalog();
             } else if (tab === 'buku') {
                 document.getElementById('bukuSection').classList.remove('hidden');
-                const b = document.getElementById('btnTabBuku');
-                b.className = 'px-3.5 py-2 rounded text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center gap-2 transition';
-                b.setAttribute('aria-selected', 'true');
+                tampilkanBukuPeriode();
                 loadBukuData();
             } else if (tab === 'inventori') {
                 document.getElementById('inventoriSection').classList.remove('hidden');
-                const b = document.getElementById('btnTabInventori');
-                b.className = 'px-3.5 py-2 rounded text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center gap-2 transition';
-                b.setAttribute('aria-selected', 'true');
                 loadCategories({ silent: true });
                 loadInventoriData();
+            } else if (tab === 'pengadaan') {
+                document.getElementById('pengadaanSection')?.classList.remove('hidden');
+                window.pengadaan?.load();
             }
         }
 
@@ -1185,9 +1263,9 @@
             appState.filterCategory = cat;
             document.querySelectorAll('.cat-filter-btn').forEach(b => {
                 if (b.dataset.cat === cat) {
-                    b.className = 'cat-filter-btn px-3 py-1.5 text-xs font-bold rounded bg-slate-900 text-white transition';
+                    b.className = 'cat-filter-btn px-3 py-1.5 text-xs font-bold rounded bg-slate-900 text-white transition shrink-0';
                 } else {
-                    b.className = 'cat-filter-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+                    b.className = 'cat-filter-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition shrink-0';
                 }
             });
             loadPosCatalog();
@@ -1207,6 +1285,7 @@
                     return;
                 }
                 existing.qty++;
+                existing.qtyDraft = null;
             } else {
                 if (product.stok < 1) {
                     renderToast('Barang sedang habis.', 'crimson');
@@ -1218,6 +1297,7 @@
                     harga_jual: product.harga_jual,
                     maxStok: product.stok,
                     qty: 1,
+                    qtyDraft: null,
                 });
             }
             renderCartUI();
@@ -1227,6 +1307,7 @@
             const item = appState.cart.find(c => c.sku === sku);
             if (!item) return;
 
+            item.qtyDraft = null;
             const newQty = item.qty + delta;
             if (newQty > item.maxStok) {
                 renderToast(`Stok maksimal tercapai (${item.maxStok})`, 'amber');
@@ -1238,6 +1319,46 @@
             }
             item.qty = newQty;
             renderCartUI();
+        }
+
+        function editCartQty(input) {
+            const sku = input.dataset.sku;
+            const item = appState.cart.find(c => c.sku === sku);
+            if (!item) return;
+
+            const row = input.closest('[data-cart-row]');
+            const errEl = row?.querySelector('[data-cart-error]');
+            const raw = input.value.trim();
+            let errMsg = '';
+
+            if (raw === '') {
+                errMsg = 'Jumlah wajib diisi.';
+            } else if (!/^\d+$/.test(raw)) {
+                errMsg = 'Masukkan angka bulat positif.';
+            } else {
+                const parsed = Number.parseInt(raw, 10);
+                if (parsed < 1) {
+                    errMsg = 'Minimal 1 unit.';
+                } else if (parsed > item.maxStok) {
+                    errMsg = `Stok maksimal ${item.maxStok} unit.`;
+                } else {
+                    item.qty = parsed;
+                    item.qtyDraft = null;
+                    input.setAttribute('aria-invalid', 'false');
+                    if (errEl) errEl.textContent = '';
+                    const unitEl = row?.querySelector('[data-cart-unit]');
+                    const subEl = row?.querySelector('[data-cart-subtotal]');
+                    if (unitEl) unitEl.textContent = `${formatCurrency(item.harga_jual)} x ${item.qty}`;
+                    if (subEl) subEl.textContent = formatCurrency(item.harga_jual * item.qty);
+                    updateCartTotals();
+                    return;
+                }
+            }
+
+            item.qtyDraft = { value: input.value, message: errMsg };
+            input.setAttribute('aria-invalid', 'true');
+            if (errEl) errEl.textContent = errMsg;
+            updateCartTotals();
         }
 
         function deleteCartItem(sku) {
@@ -1254,11 +1375,20 @@
             return appState.cart.reduce((sum, item) => sum + (item.harga_jual * item.qty), 0);
         }
 
-        function renderCartUI() {
-            const container = document.getElementById('cartList');
+        function updateCartTotals() {
             const total = sumCartTotal();
             document.getElementById('displayTotalTagihan').innerText = formatCurrency(total);
             document.getElementById('cartSummaryCount').innerText = `${appState.cart.reduce((s, i) => s + i.qty, 0)} item`;
+            const checkoutBtn = document.getElementById('btnCheckout');
+            if (checkoutBtn) {
+                checkoutBtn.disabled = appState.checkoutPending || appState.cart.some(item => Boolean(item.qtyDraft));
+            }
+            calculateChange();
+        }
+
+        function renderCartUI() {
+            const container = document.getElementById('cartList');
+            updateCartTotals();
 
             if (appState.cart.length === 0) {
                 container.innerHTML = `
@@ -1268,29 +1398,30 @@
                         <p class="text-[10px] text-slate-400 mt-0.5">Pilih sembako dari rak katalog di samping kiri.</p>
                     </div>
                 `;
-                calculateChange();
                 return;
             }
 
-            container.innerHTML = appState.cart.map(item => `
-                <div class="py-2.5 flex items-center justify-between gap-2.5">
+            container.innerHTML = appState.cart.map((item, index) => `
+                <div data-cart-row class="py-2.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div class="flex-1 min-w-0">
-                        <strong class="text-xs text-slate-900 block truncate leading-tight">${item.nama_barang}</strong>
-                        <span class="text-[10px] text-slate-500 num-tabular">${formatCurrency(item.harga_jual)} x ${item.qty}</span>
+                        <strong class="text-xs text-slate-900 block truncate leading-tight">${escapeHtml(item.nama_barang)}</strong>
+                        <span data-cart-unit class="text-[10px] text-slate-500 num-tabular">${formatCurrency(item.harga_jual)} x ${item.qty}</span>
+                        <p id="cart-qty-error-${index}" role="status" data-cart-error class="text-[10px] font-semibold text-rose-800">${escapeHtml(item.qtyDraft?.message ?? '')}</p>
                     </div>
-                    <div class="flex items-center space-x-1.5">
-                        <button onclick="changeCartQty('${item.sku}', -1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center transition" aria-label="Kurang satu">-</button>
-                        <span class="w-6 text-center text-xs font-bold num-tabular">${item.qty}</span>
-                        <button onclick="changeCartQty('${item.sku}', 1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center transition" aria-label="Tambah satu">+</button>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button type="button" data-sku="${escapeHtml(item.sku)}" onclick="changeCartQty(this.dataset.sku, -1)" class="w-7 h-8 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center transition" aria-label="Kurang satu">&minus;</button>
+                        <input type="text" inputmode="numeric" autocomplete="off" data-sku="${escapeHtml(item.sku)}"
+                            value="${escapeHtml(item.qtyDraft?.value ?? item.qty)}" oninput="editCartQty(this)"
+                            aria-label="Jumlah ${escapeHtml(item.nama_barang)}" aria-describedby="cart-qty-error-${index}" aria-invalid="${Boolean(item.qtyDraft)}"
+                            class="w-14 h-8 rounded border border-slate-300 bg-white px-1 text-center text-xs font-bold text-slate-900 num-tabular focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 aria-[invalid=true]:border-rose-600">
+                        <button type="button" data-sku="${escapeHtml(item.sku)}" onclick="changeCartQty(this.dataset.sku, 1)" class="w-7 h-8 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center transition" aria-label="Tambah satu">+</button>
                     </div>
                     <div class="text-right">
-                        <span class="text-xs font-bold text-slate-900 num-tabular block">${formatCurrency(item.harga_jual * item.qty)}</span>
-                        <button onclick="deleteCartItem('${item.sku}')" class="text-[10px] text-rose-700 hover:text-rose-900 transition" title="Hapus"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+                        <span data-cart-subtotal class="text-xs font-bold text-slate-900 num-tabular block">${formatCurrency(item.harga_jual * item.qty)}</span>
+                        <button type="button" data-sku="${escapeHtml(item.sku)}" onclick="deleteCartItem(this.dataset.sku)" class="text-[10px] text-rose-700 hover:text-rose-900 transition" aria-label="Hapus ${escapeHtml(item.nama_barang)}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                     </div>
                 </div>
             `).join('');
-
-            calculateChange();
         }
 
         // ==========================================
@@ -1342,8 +1473,15 @@
         }
 
         async function executeCheckout() {
+            if (appState.checkoutPending) {
+                return;
+            }
             if (appState.cart.length === 0) {
                 renderToast('Pilih setidaknya 1 barang belanja.', 'amber');
+                return;
+            }
+            if (appState.cart.some(item => Boolean(item.qtyDraft))) {
+                renderToast('Periksa jumlah barang di keranjang terlebih dahulu.', 'amber');
                 return;
             }
 
@@ -1356,6 +1494,7 @@
             }
 
             const btn = document.getElementById('btnCheckout');
+            appState.checkoutPending = true;
             btn.disabled = true;
             btn.innerHTML = `<span>Menyimpan ke Shared DB...</span>`;
 
@@ -1366,19 +1505,22 @@
                 items: appState.cart.map(i => ({ sku: i.sku, qty: i.qty })),
             };
 
-            const res = await requestApi('/api/v1/kasir/transaksi', {
-                method: 'POST',
-                body: JSON.stringify(payload),
-            });
+            try {
+                const res = await requestApi('/api/v1/kasir/transaksi', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                });
 
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-check" aria-hidden="true"></i><span>Bayar dan Simpan Transaksi</span>`;
-
-            if (res.ok) {
-                renderToast('Transaksi tersimpan. Stok terpotong atomik via Shared DB.', 'green');
-                openReceiptModal(res.data.data);
-                emptyCart();
-                loadPosCatalog();
+                if (res.ok) {
+                    renderToast('Transaksi tersimpan. Stok terpotong atomik via Shared DB.', 'green');
+                    openReceiptModal(res.data.data);
+                    emptyCart();
+                    loadPosCatalog();
+                }
+            } finally {
+                appState.checkoutPending = false;
+                btn.innerHTML = `<i class="fa-solid fa-check" aria-hidden="true"></i><span>Bayar dan Simpan Transaksi</span>`;
+                updateCartTotals();
             }
         }
 
@@ -1423,39 +1565,207 @@
         }
 
         // ==========================================
-        // BUKU TRANSAKSI
+        // BUKU TRANSAKSI (PERIODE, PAGINASI, EKSPOR)
         // ==========================================
+        function tampilkanBukuPeriode() {
+            const periode = document.getElementById('bukuPeriode')?.value || 'semua';
+            document.querySelectorAll('[data-buku-periode]').forEach(panel => {
+                const aktif = panel.dataset.bukuPeriode === periode;
+                panel.classList.toggle('hidden', !aktif);
+                panel.querySelectorAll('input').forEach(inp => {
+                    inp.disabled = !aktif;
+                });
+            });
+            const errEl = document.getElementById('bukuFilterError');
+            if (errEl) {
+                errEl.textContent = '';
+                errEl.classList.add('hidden');
+            }
+        }
+
+        function buildBukuParams(fromState = false) {
+            const source = fromState
+                ? appState.bukuFilter
+                : {
+                    periode: document.getElementById('bukuPeriode')?.value || 'semua',
+                    tanggal: document.getElementById('filterDate')?.value || '',
+                    bulanAwal: document.getElementById('bukuBulanAwal')?.value || '',
+                    bulanAkhir: document.getElementById('bukuBulanAkhir')?.value || '',
+                    tahunAwal: document.getElementById('bukuTahunAwal')?.value?.trim() || '',
+                    tahunAkhir: document.getElementById('bukuTahunAkhir')?.value?.trim() || '',
+                    metode: document.getElementById('filterPayMethod')?.value || '',
+                };
+
+            const params = new URLSearchParams();
+            const labels = [];
+
+            if (source.periode === 'harian') {
+                if (!source.tanggal) {
+                    return { error: 'Pilih tanggal terlebih dahulu.' };
+                }
+                params.set('tanggal_awal', source.tanggal);
+                params.set('tanggal_akhir', source.tanggal);
+                labels.push(`Tanggal ${source.tanggal}`);
+            } else if (source.periode === 'bulanan') {
+                const reMonth = /^([1-9]\d{3})-(0[1-9]|1[0-2])$/;
+                const mAwal = reMonth.exec(source.bulanAwal);
+                const mAkhir = reMonth.exec(source.bulanAkhir);
+                if (!mAwal || !mAkhir) {
+                    return { error: 'Isi rentang bulan awal dan akhir dengan format YYYY-MM.' };
+                }
+                if (source.bulanAwal > source.bulanAkhir) {
+                    return { error: 'Bulan akhir harus sama dengan atau setelah bulan awal.' };
+                }
+                const endYear = Number.parseInt(mAkhir[1], 10);
+                const endMonth = Number.parseInt(mAkhir[2], 10);
+                const lastDay = new Date(endYear, endMonth, 0).getDate();
+                params.set('tanggal_awal', `${source.bulanAwal}-01`);
+                params.set('tanggal_akhir', `${source.bulanAkhir}-${String(lastDay).padStart(2, '0')}`);
+                labels.push(`Periode ${source.bulanAwal} s.d. ${source.bulanAkhir}`);
+            } else if (source.periode === 'tahunan') {
+                const yAwal = Number.parseInt(source.tahunAwal, 10);
+                const yAkhir = Number.parseInt(source.tahunAkhir, 10);
+                if (!/^\d{4}$/.test(source.tahunAwal) || !/^\d{4}$/.test(source.tahunAkhir) || yAwal < 1000 || yAkhir < 1000) {
+                    return { error: 'Isi rentang tahun awal dan akhir dengan 4 digit angka.' };
+                }
+                if (yAwal > yAkhir) {
+                    return { error: 'Tahun akhir harus sama dengan atau setelah tahun awal.' };
+                }
+                params.set('tanggal_awal', `${source.tahunAwal}-01-01`);
+                params.set('tanggal_akhir', `${source.tahunAkhir}-12-31`);
+                labels.push(`Tahun ${source.tahunAwal} s.d. ${source.tahunAkhir}`);
+            } else {
+                labels.push('Semua tanggal');
+            }
+
+            if (source.metode) {
+                params.set('metode_bayar', source.metode);
+                labels.push(source.metode === 'qris' ? 'QRIS' : 'Tunai');
+            }
+
+            return {
+                source,
+                params,
+                label: `Periode aktif · ${labels.join(' · ')}`,
+                error: null,
+            };
+        }
+
+        function setBukuFilterError(msg) {
+            const el = document.getElementById('bukuFilterError');
+            if (!el) return;
+            el.textContent = msg || '';
+            el.classList.toggle('hidden', !msg);
+        }
+
+        function terapkanBukuFilter(e) {
+            e.preventDefault();
+            const built = buildBukuParams(false);
+            if (built.error) {
+                setBukuFilterError(built.error);
+                return;
+            }
+            setBukuFilterError('');
+            appState.bukuFilter = built.source;
+            appState.bukuPage = 1;
+            loadBukuData();
+        }
+
+        function gantiHalamanBuku(delta) {
+            const next = appState.bukuPage + delta;
+            if (next < 1 || next > appState.bukuLastPage) return;
+            appState.bukuPage = next;
+            loadBukuData();
+        }
+
         async function loadBukuData(requestOptions = {}) {
-            let url = '/api/v1/kasir/transaksi?';
-            const date = document.getElementById('filterDate')?.value;
-            const pay = document.getElementById('filterPayMethod')?.value;
+            const built = buildBukuParams(true);
+            if (built.error) {
+                setBukuFilterError(built.error);
+                return;
+            }
+            const params = new URLSearchParams(built.params);
+            params.set('page', String(appState.bukuPage));
 
-            if (date) url += `tanggal=${encodeURIComponent(date)}&`;
-            if (pay) url += `metode_bayar=${encodeURIComponent(pay)}&`;
-
-            const res = await requestApi(url, requestOptions);
+            const res = await requestApi(`/api/v1/kasir/transaksi?${params.toString()}`, requestOptions);
             if (res.ok) {
-                const list = res.data.data?.data || res.data.data || [];
-                renderBukuTable(list);
+                const paginator = res.data.data;
+                const list = Array.isArray(paginator?.data)
+                    ? paginator.data
+                    : (Array.isArray(paginator) ? paginator : []);
+                const total = Number(paginator?.total ?? list.length);
+                const currentPage = Number(paginator?.current_page ?? 1);
+                const lastPage = Number(paginator?.last_page ?? 1);
+                const totalOmzet = Number(
+                    res.data?.ringkasan?.total_omzet
+                    ?? list.reduce((acc, t) => acc + parseInt(t.total_belanja || 0, 10), 0)
+                );
+
+                appState.bukuPage = currentPage;
+                appState.bukuLastPage = lastPage;
+                appState.bukuTotal = total;
+
+                const aktifEl = document.getElementById('bukuFilterAktif');
+                if (aktifEl) aktifEl.textContent = built.label;
+
+                renderBukuTable(list, { total, currentPage, lastPage, totalOmzet });
             }
         }
 
         function clearBukuFilter() {
+            if (document.getElementById('bukuPeriode')) document.getElementById('bukuPeriode').value = 'semua';
             if (document.getElementById('filterDate')) document.getElementById('filterDate').value = '';
+            if (document.getElementById('bukuBulanAwal')) document.getElementById('bukuBulanAwal').value = '';
+            if (document.getElementById('bukuBulanAkhir')) document.getElementById('bukuBulanAkhir').value = '';
+            if (document.getElementById('bukuTahunAwal')) document.getElementById('bukuTahunAwal').value = '';
+            if (document.getElementById('bukuTahunAkhir')) document.getElementById('bukuTahunAkhir').value = '';
             if (document.getElementById('filterPayMethod')) document.getElementById('filterPayMethod').value = '';
+            tampilkanBukuPeriode();
+            appState.bukuFilter = {
+                periode: 'semua',
+                tanggal: '',
+                bulanAwal: '',
+                bulanAkhir: '',
+                tahunAwal: '',
+                tahunAkhir: '',
+                metode: '',
+            };
+            appState.bukuPage = 1;
             loadBukuData();
         }
 
-        function renderBukuTable(list) {
+        function renderBukuTable(list, meta = {}) {
             const tbody = document.getElementById('bukuTableBody');
             const empty = document.getElementById('bukuEmptyAlert');
+            const pagination = document.getElementById('bukuPagination');
+            const exportBtn = document.getElementById('bukuExport');
 
-            const count = list.length;
-            const sum = list.reduce((acc, t) => acc + parseInt(t.total_belanja || 0), 0);
-            document.getElementById('statCountTrx').innerText = count;
-            document.getElementById('statOmsetTrx').innerText = formatCurrency(sum);
+            const total = Number(meta.total ?? list.length);
+            const totalOmzet = Number(
+                meta.totalOmzet
+                ?? list.reduce((acc, t) => acc + parseInt(t.total_belanja || 0, 10), 0)
+            );
+            const currentPage = Number(meta.currentPage ?? 1);
+            const lastPage = Number(meta.lastPage ?? 1);
 
-            if (count === 0) {
+            document.getElementById('statCountTrx').innerText = total;
+            document.getElementById('statOmsetTrx').innerText = formatCurrency(totalOmzet);
+
+            if (exportBtn) {
+                exportBtn.disabled = total === 0 || appState.bukuExporting;
+            }
+
+            if (pagination) {
+                pagination.classList.toggle('hidden', lastPage <= 1);
+                const pageInfo = document.getElementById('bukuPageInfo');
+                if (pageInfo) pageInfo.textContent = `Halaman ${currentPage} dari ${lastPage} (${total} transaksi)`;
+                const prevBtn = document.getElementById('bukuPrev');
+                const nextBtn = document.getElementById('bukuNext');
+                if (prevBtn) prevBtn.disabled = currentPage <= 1;
+                if (nextBtn) nextBtn.disabled = currentPage >= lastPage;
+            }
+
+            if (list.length === 0) {
                 tbody.innerHTML = '';
                 empty.classList.remove('hidden');
                 return;
@@ -1464,27 +1774,62 @@
 
             tbody.innerHTML = list.map(trx => `
                 <tr class="hover:bg-slate-50 transition">
-                    <td class="p-3 pl-4 font-mono font-bold text-slate-900">${trx.nomor_transaksi}</td>
-                    <td class="p-3 text-slate-600">${formatDateTime(trx.tanggal_transaksi)}</td>
-                    <td class="p-3 font-semibold text-slate-800">${trx.kasir_nama}</td>
+                    <td class="p-3 pl-4 font-mono font-bold text-slate-900">${escapeHtml(trx.nomor_transaksi)}</td>
+                    <td class="p-3 text-slate-600">${escapeHtml(formatDateTime(trx.tanggal_transaksi))}</td>
+                    <td class="p-3 font-semibold text-slate-800">${escapeHtml(trx.kasir_nama)}</td>
                     <td class="p-3 text-right font-black text-emerald-700 num-tabular">${formatCurrency(trx.total_belanja)}</td>
                     <td class="p-3 text-center">
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${trx.metode_bayar === 'qris' ? 'bg-sky-100 text-sky-900 border border-sky-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'}">
-                            ${trx.metode_bayar}
+                            ${escapeHtml(trx.metode_bayar)}
                         </span>
                     </td>
                     <td class="p-3 text-center">
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
-                            ${trx.status_bayar || 'lunas'}
+                            ${escapeHtml(trx.status_bayar || 'lunas')}
                         </span>
                     </td>
                     <td class="p-3 pr-4 text-center">
-                        <button onclick="showDetailTrx('${trx.nomor_transaksi}')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-bold text-[11px] border border-slate-300 transition">
+                        <button onclick="showDetailTrx('${escapeHtml(trx.nomor_transaksi)}')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-bold text-[11px] border border-slate-300 transition">
                             Lihat Nota
                         </button>
                     </td>
                 </tr>
             `).join('');
+        }
+
+        async function eksporBukuTransaksi() {
+            if (appState.bukuExporting) return;
+            const built = buildBukuParams(true);
+            if (built.error) {
+                setBukuFilterError(built.error);
+                return;
+            }
+
+            const exportBtn = document.getElementById('bukuExport');
+            appState.bukuExporting = true;
+            if (exportBtn) exportBtn.disabled = true;
+
+            try {
+                const res = await requestApi(`/api/v1/kasir/transaksi/ekspor?${built.params.toString()}`, {
+                    download: true,
+                });
+                if (res.ok && res.data instanceof Blob) {
+                    const url = URL.createObjectURL(res.data);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'buku-transaksi.xlsx';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    renderToast('File buku-transaksi.xlsx berhasil diunduh.', 'green');
+                }
+            } finally {
+                appState.bukuExporting = false;
+                if (exportBtn) {
+                    exportBtn.disabled = appState.bukuTotal === 0;
+                }
+            }
         }
 
         async function showDetailTrx(nomor) {
@@ -1911,7 +2256,7 @@
             if (!appState.token || document.visibilityState !== 'visible') {
                 return;
             }
-            if (document.querySelector('[role="dialog"]:not(.hidden)')) {
+            if (document.querySelector('[role="dialog"]:not(.hidden), dialog[open]')) {
                 return;
             }
             if (appState.activeTab === 'pos') {
@@ -1925,5 +2270,6 @@
             }
         }, 8000);
     </script>
+    <script src="{{ asset('pengadaan.js') }}" defer></script>
 </body>
 </html>

@@ -6,7 +6,6 @@ use App\Events\BarangDiterimaSupplier;
 use App\Exceptions\PesananTidakValidException;
 use App\Models\Barang;
 use App\Models\HutangDagang;
-use App\Models\ItemPesananPembelian;
 use App\Models\OutboxKirim;
 use App\Models\PenerimaanBarang;
 use App\Models\PesananPembelian;
@@ -19,7 +18,7 @@ class TerimaBarangAction
     public function execute(int $pesananId, array $data): PenerimaanBarang
     {
         return DB::transaction(function () use ($pesananId, $data) {
-            $po = PesananPembelian::with('items')->where('id', $pesananId)->lockForUpdate()->firstOrFail();
+            $po = PesananPembelian::where('id', $pesananId)->lockForUpdate()->firstOrFail();
 
             if (! in_array($po->status, ['dikonfirmasi', 'diproses'])) {
                 throw new PesananTidakValidException(
@@ -32,16 +31,22 @@ class TerimaBarangAction
             // Generate nomor penerimaan unik
             $nomorPenerimaan = 'RCV-'.date('Ymd').'-'.strtoupper(Str::random(5));
 
-            $semuaSelesai = true;
             $rincianBarang = [];
             $totalNilaiDiterima = 0;
 
             foreach ($data['items'] as $itemInput) {
-                $itemPo = ItemPesananPembelian::where('pesanan_pembelian_id', $po->id)
+                $itemPo = $po->items()
                     ->where('sku', $itemInput['sku'])
                     ->firstOrFail();
 
                 $jumlahTerima = (int) $itemInput['jumlah_diterima'];
+                $sisa = $itemPo->jumlah_pesan - $itemPo->jumlah_diterima;
+                if ($jumlahTerima > $sisa) {
+                    throw new PesananTidakValidException(
+                        "Jumlah penerimaan {$itemPo->sku} melebihi sisa pesanan ({$sisa})."
+                    );
+                }
+
                 $itemPo->jumlah_diterima += $jumlahTerima;
                 $itemPo->save();
 
@@ -49,17 +54,14 @@ class TerimaBarangAction
                 $totalNilaiDiterima += $subtotalDiterima;
 
                 // UPDATE STOK TOKO OTOMATIS (Hubungan hulu pengadaan ke hilir stok)
-                $barang = Barang::firstOrNew(['sku' => $itemPo->sku]);
-                if (! $barang->exists) {
-                    $barang->nama_barang = $itemPo->nama_barang;
-                    $barang->kategori = 'sembako';
-                    $barang->stok = 0;
-                    $barang->harga_beli = $itemPo->harga_satuan;
-                    $barang->harga_jual = (int) ($itemPo->harga_satuan * 1.15); // Margin 15%
-                    $barang->satuan = 'pcs';
-                }
-                $barang->stok += $jumlahTerima;
-                $barang->save();
+                Barang::firstOrCreate(['sku' => $itemPo->sku], [
+                    'nama_barang' => $itemPo->nama_barang,
+                    'kategori' => 'sembako',
+                    'stok' => 0,
+                    'harga_beli' => $itemPo->harga_satuan,
+                    'harga_jual' => (int) ($itemPo->harga_satuan * 1.15),
+                    'satuan' => 'pcs',
+                ])->increment('stok', $jumlahTerima);
 
                 $rincianBarang[] = [
                     'sku' => $itemPo->sku,
@@ -69,11 +71,9 @@ class TerimaBarangAction
                     'jumlah_pesan' => $itemPo->jumlah_pesan,
                 ];
 
-                if ($itemPo->jumlah_diterima < $itemPo->jumlah_pesan) {
-                    $semuaSelesai = false;
-                }
             }
 
+            $semuaSelesai = ! $po->items()->whereColumn('jumlah_diterima', '<', 'jumlah_pesan')->exists();
             $statusPenerimaan = $semuaSelesai ? 'lengkap' : 'parsial';
             $po->status = $semuaSelesai ? 'selesai' : 'diproses';
             $po->save();

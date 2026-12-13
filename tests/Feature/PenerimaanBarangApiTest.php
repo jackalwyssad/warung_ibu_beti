@@ -62,4 +62,56 @@ class PenerimaanBarangApiTest extends TestCase
 
         $this->assertEquals(1000000, $supplier->fresh()->total_hutang);
     }
+
+    public function test_po_tetap_diproses_sampai_semua_item_diterima(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::create([
+            'kode_supplier' => 'SUP-PARSIAL',
+            'nama' => 'Supplier Parsial',
+            'kontak' => '08555',
+            'limit_kredit' => 1000000,
+        ]);
+
+        $po = PesananPembelian::create([
+            'nomor_po' => 'PO-PARSIAL',
+            'supplier_id' => $supplier->id,
+            'status' => 'dikonfirmasi',
+            'total_nilai' => 300000,
+            'metode_bayar' => 'tempo',
+            'tanggal_pesan' => now()->toDateString(),
+        ]);
+        $po->items()->createMany([
+            ['sku' => 'BRS-5KG', 'nama_barang' => 'Beras', 'jumlah_pesan' => 3, 'harga_satuan' => 60000, 'subtotal' => 180000],
+            ['sku' => 'MYK-2L', 'nama_barang' => 'Minyak', 'jumlah_pesan' => 2, 'harga_satuan' => 60000, 'subtotal' => 120000],
+        ]);
+
+        $endpoint = "/api/v1/pesanan/{$po->id}/terima-barang";
+        $this->postJson($endpoint, [
+            'penerima' => 'Petugas Gudang',
+            'items' => [['sku' => 'BRS-5KG', 'jumlah_diterima' => 3]],
+        ])->assertCreated()->assertJsonPath('data.status', 'parsial');
+
+        $this->assertSame('diproses', $po->fresh()->status);
+        $this->assertDatabaseHas('hutang_dagang', ['nomor_faktur' => 'INV-PO-PARSIAL', 'sisa_hutang' => 180000]);
+
+        $this->postJson($endpoint, [
+            'penerima' => 'Petugas Gudang',
+            'items' => [['sku' => 'MYK-2L', 'jumlah_diterima' => 3]],
+        ])->assertBadRequest();
+
+        $this->assertDatabaseMissing('barang', ['sku' => 'MYK-2L']);
+        $this->assertDatabaseCount('penerimaan_barang', 1);
+
+        $this->postJson($endpoint, [
+            'penerima' => 'Petugas Gudang',
+            'items' => [['sku' => 'MYK-2L', 'jumlah_diterima' => 2]],
+        ])->assertCreated()->assertJsonPath('data.status', 'lengkap');
+
+        $this->assertSame('selesai', $po->fresh()->status);
+        $this->assertDatabaseHas('barang', ['sku' => 'BRS-5KG', 'stok' => 3]);
+        $this->assertDatabaseHas('barang', ['sku' => 'MYK-2L', 'stok' => 2]);
+        $this->assertDatabaseHas('hutang_dagang', ['nomor_faktur' => 'INV-PO-PARSIAL', 'sisa_hutang' => 300000]);
+    }
 }

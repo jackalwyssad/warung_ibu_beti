@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:kasir,admin')->group(function () {
             Route::get('/kasir/transaksi', [KasirController::class, 'index']);
             Route::post('/kasir/transaksi', [KasirController::class, 'store']);
+            Route::get('/kasir/transaksi/ekspor', [KasirController::class, 'ekspor']);
             Route::get('/kasir/transaksi/{nomor}', [KasirController::class, 'show']);
         });
 

@@ -131,11 +131,20 @@ paths:
       tags:
         - Kasir POS (Shared Database)
       summary: Riwayat Transaksi Kasir POS
-      description: Mengambil riwayat transaksi belanja langsung yang terjadi di meja kasir warung.
+      description: Mengambil riwayat transaksi kasir per halaman serta ringkasan omzet seluruh hasil filter.
       operationId: listTransaksiKasir
+      security:
+        - SanctumBearer: []
+      parameters:
+        - $ref: '#/components/parameters/CariTransaksiKasir'
+        - $ref: '#/components/parameters/MetodeBayarKasir'
+        - $ref: '#/components/parameters/TanggalAwalBukuTransaksi'
+        - $ref: '#/components/parameters/TanggalAkhirBukuTransaksi'
       responses:
         '200':
-          description: Riwayat transaksi kasir toko.
+          description: Riwayat transaksi kasir dan ringkasan omzet periode.
+        '422':
+          description: Rentang tanggal tidak lengkap atau tidak valid.
     post:
       tags:
         - Kasir POS (Shared Database)
@@ -164,6 +173,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+
+  /kasir/transaksi/ekspor:
+    get:
+      tags:
+        - Kasir POS (Shared Database)
+      summary: Unduh Buku Transaksi sebagai Excel
+      description: Mengunduh XLSX berisi seluruh transaksi sesuai filter dengan akun Kasir atau Admin. Rentang tanggal dihitung dalam WIB.
+      operationId: exportBukuTransaksi
+      security:
+        - SanctumBearer: []
+      parameters:
+        - $ref: '#/components/parameters/CariTransaksiKasir'
+        - $ref: '#/components/parameters/MetodeBayarKasir'
+        - $ref: '#/components/parameters/TanggalAwalBukuTransaksi'
+        - $ref: '#/components/parameters/TanggalAkhirBukuTransaksi'
+      responses:
+        '200':
+          description: File buku-transaksi.xlsx.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Token autentikasi tidak tersedia atau tidak sah.
+        '403':
+          description: Akun tidak memiliki izin untuk membuka Buku Transaksi.
+        '422':
+          description: Rentang tanggal tidak lengkap atau tidak valid.
 
   /wa/pesanan:
     post:
@@ -406,6 +444,40 @@ paths:
           description: Pembayaran hutang berhasil dicatat.
 
 components:
+  securitySchemes:
+    SanctumBearer:
+      type: http
+      scheme: bearer
+  parameters:
+    CariTransaksiKasir:
+      name: q
+      in: query
+      description: Cari berdasarkan nomor transaksi atau nama kasir.
+      schema:
+        type: string
+    MetodeBayarKasir:
+      name: metode_bayar
+      in: query
+      description: Saring transaksi berdasarkan metode bayar.
+      schema:
+        type: string
+        enum: [tunai, qris]
+    TanggalAwalBukuTransaksi:
+      name: tanggal_awal
+      in: query
+      description: Hari pertama periode dalam WIB. Isi bersama tanggal_akhir.
+      schema:
+        type: string
+        format: date
+      example: '2025-12-01'
+    TanggalAkhirBukuTransaksi:
+      name: tanggal_akhir
+      in: query
+      description: Hari terakhir periode dalam WIB, termasuk seluruh transaksi hari tersebut. Isi bersama tanggal_awal.
+      schema:
+        type: string
+        format: date
+      example: '2026-01-31'
   schemas:
     ProblemDetails:
       type: object
