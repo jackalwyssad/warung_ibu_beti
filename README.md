@@ -68,16 +68,16 @@ flowchart TB
 
     subgraph CoreService ["2. Layanan Inti Aplikasi & Microservice"]
         direction TB
-        WebUI["Web SPA (app & pengadaan)\nAuto-Sync 8 Detik"]
-        APILaravel["Backend Laravel REST API\n(Sanctum Auth + RBAC)"]
-        WABot["Microservice Bot WhatsApp\n(wa-bot/index.js Baileys)"]
-        OutboxWorker["Outbox Publisher Worker\n(pengadaan:kirim-outbox)"]
-        WAWorker["Worker Konsumen WhatsApp\n(wa:proses-pesanan)"]
+        WebUI["Web SPA (app & pengadaan)<br/>Auto-Sync 8 Detik"]
+        APILaravel["Backend Laravel REST API<br/>(Sanctum Auth + RBAC)"]
+        WABot["Microservice Bot WhatsApp<br/>(wa-bot/index.js Baileys)"]
+        OutboxWorker["Outbox Publisher Worker<br/>(pengadaan:kirim-outbox)"]
+        WAWorker["Worker Konsumen WhatsApp<br/>(wa:proses-pesanan)"]
     end
 
     subgraph DataStore ["3. Shared Database MySQL (Port 3309)"]
         direction TB
-        TBarang[("Tabel kategori & barang\n(Katalog & Stok Tunggal)")]
+        TBarang[("Tabel kategori & barang<br/>(Katalog & Stok Tunggal)")]
         TKasir[("Tabel transaksi_kasir & pembayaran")]
         TWa[("Tabel pesanan_wa & item_pesanan_wa")]
         TOutbox[("Tabel outbox_kirim")]
@@ -86,7 +86,7 @@ flowchart TB
 
     subgraph Broker ["4. Message Broker RabbitMQ (Port 5676 / 15676)"]
         direction TB
-        TopicEx[["Topic Exchange:\nwarung.pengadaan.events"]]
+        TopicEx[["Topic Exchange:<br/>warung.pengadaan.events"]]
         QWA[("Queue: wa.pesanan-antrean")]
         QGudang[("Queue: gudang.masuk")]
         QHutang[("Queue: keuangan.buku-hutang")]
@@ -94,27 +94,28 @@ flowchart TB
         QDLQ[("DLQ: pengadaan.audit.dlq")]
     end
 
-    PelangganToko -->|Belanja Langsung| Kasir
-    Kasir -->|Login + Checkout + Kelola Stok| WebUI
-    WebUI -->|Bearer Token API| APILaravel
-    APILaravel -->|lockForUpdate & decrement/increment| TBarang
-    APILaravel -->|Simpan Nota| TKasir
-    APILaravel -->|PO & Penerimaan| TPo
+    PelangganToko -->|"Belanja Langsung"| Kasir
+    Kasir -->|"Login, Checkout & Kelola Stok"| WebUI
+    WebUI -->|"Bearer Token API"| APILaravel
+    APILaravel -->|"lockForUpdate & ubah stok"| TBarang
+    APILaravel -->|"Simpan Nota"| TKasir
+    APILaravel -->|"PO & Penerimaan"| TPo
 
-    PelangganWA -->|Chat WA| WABot
-    WABot -->|Auto-Login Bearer + Fetch Katalog| APILaravel
-    WABot -->|POST /wa/pesanan (202)| APILaravel
-    WABot -->|Notifikasi Pesanan Baru| AdminWA
-    AdminWA -->|YA / TOLAK / OFFLINE / RESTOCK / KURANGI| WABot
-    APILaravel -->|Simpan Pending & Outbox| TWa
-    APILaravel -->|Outbox Events| TOutbox
-    TOutbox -.->|Publish Pending| OutboxWorker
-    OutboxWorker -->|wa.pesanan.* / pengadaan.*| TopicEx
+    PelangganWA -->|"Chat WA"| WABot
+    WABot -->|"Auto-Login Bearer & Fetch Katalog"| APILaravel
+    WABot -->|"POST /wa/pesanan (202)"| APILaravel
+    WABot -->|"Notifikasi Pesanan Baru"| AdminWA
+    AdminWA -->|"YA / TOLAK / OFFLINE / RESTOCK / KURANGI"| WABot
+    APILaravel -->|"Simpan Pending & Outbox"| TWa
+    APILaravel -->|"Outbox Events"| TOutbox
+    TOutbox -.->|"Publish Pending"| OutboxWorker
+    OutboxWorker -->|"wa.pesanan.* / pengadaan.*"| TopicEx
     TopicEx --> QWA
     TopicEx --> QGudang
     TopicEx --> QHutang
     QWA --> WAWorker
-    QWA -.->|Gagal Olah| ExDLX --> QDLQ
+    QWA -.->|"Gagal Olah"| ExDLX
+    ExDLX --> QDLQ
 ```
 
 ---
