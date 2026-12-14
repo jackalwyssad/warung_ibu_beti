@@ -178,4 +178,4 @@ Pesanan WA yang baru masuk sengaja ditulis dulu ke tabel MySQL `outbox_kirim` (`
 - **Pengujian Otomatis:** [`tests/Feature/`](./tests/Feature/) (`44 tests passed, 213 assertions`)
 - **Ringkasan RBAC API:** publik (`/health`, `/auth/login`, `/wa/pesanan*`), akun login `auth:sanctum` (`/auth/me`, `/auth/logout`, `GET /kategori`, `GET /barang*`), Kasir & Admin (`GET/POST /kasir/transaksi*` termasuk `/ekspor`), khusus Admin (`POST/DELETE /kategori*`, `POST/PATCH/DELETE /barang*`, `/wa/notifikasi-batal*`, `/suppliers`, `/pesanan`, `/penerimaan`, `/hutang`).
 
-*(Berkas presentasi `.pptx`, laporan `.pdf`/`.docx`, catatan demo `LANGKAH_DEMO_*.txt`, `wa-bot/node_modules/`, dan sesi `wa-bot/auth_info_baileys/` dikecualikan di `.gitignore`.)*
+
