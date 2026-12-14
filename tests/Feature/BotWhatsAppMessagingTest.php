@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\KonsumenPesananWhatsApp;
 use App\Models\Barang;
+use App\Models\OutboxKirim;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -345,5 +347,141 @@ class BotWhatsAppMessagingTest extends TestCase
             ->assertStatus(200)
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.payload.nomor_pesanan_wa', $nomorWa);
+    }
+
+    public function test_worker_whatsapp_memproses_pesanan_pending_dan_memotong_stok(): void
+    {
+        $barang = Barang::create([
+            'sku' => 'BRS-PREM-5KG',
+            'nama_barang' => 'Beras Pandan Wangi 5kg',
+            'stok' => 20,
+            'harga_jual' => 75000,
+        ]);
+
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Budi',
+            'alamat_antar' => 'Jl. Merdeka 1',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 3]],
+        ])->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        $outbox = OutboxKirim::where('event_type', 'PesananWhatsAppMasuk')->latest('id')->firstOrFail();
+
+        $hasil = app(KonsumenPesananWhatsApp::class)->prosesEventPesanan($outbox->payload);
+
+        $this->assertSame('diproses', $hasil['hasil']);
+        $this->assertSame('diproses', $hasil['status_pesanan']);
+        $this->assertSame(17, $barang->fresh()->stok);
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorWa,
+            'status' => 'diproses',
+        ]);
+    }
+
+    public function test_worker_whatsapp_melewati_pesanan_yang_sudah_dikonfirmasi_tanpa_potong_stok_ganda(): void
+    {
+        $barang = Barang::create([
+            'sku' => 'BRS-PREM-5KG',
+            'nama_barang' => 'Beras Pandan Wangi 5kg',
+            'stok' => 20,
+            'harga_jual' => 75000,
+        ]);
+
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Siti',
+            'alamat_antar' => 'Jl. Sudirman 2',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 3]],
+        ])->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        $this->postJson("/api/v1/wa/pesanan/{$nomorWa}/konfirmasi")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'diproses');
+        $this->assertSame(17, $barang->fresh()->stok);
+
+        $outbox = OutboxKirim::where('event_type', 'PesananWhatsAppMasuk')->latest('id')->firstOrFail();
+
+        $hasil = app(KonsumenPesananWhatsApp::class)->prosesEventPesanan($outbox->payload);
+
+        $this->assertSame('dilewati', $hasil['hasil']);
+        $this->assertSame('diproses', $hasil['status_pesanan']);
+        $this->assertSame(17, $barang->fresh()->stok);
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorWa,
+            'status' => 'diproses',
+        ]);
+    }
+
+    public function test_worker_whatsapp_melewati_pesanan_yang_sudah_ditolak_tanpa_ubah_status_atau_stok(): void
+    {
+        $barang = Barang::create([
+            'sku' => 'BRS-PREM-5KG',
+            'nama_barang' => 'Beras Pandan Wangi 5kg',
+            'stok' => 20,
+            'harga_jual' => 75000,
+        ]);
+
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Andi',
+            'alamat_antar' => 'Jl. Riau 3',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 3]],
+        ])->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        $this->postJson("/api/v1/wa/pesanan/{$nomorWa}/tolak", [
+            'alasan' => 'Ditolak oleh admin.',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.status', 'dibatalkan');
+
+        $outbox = OutboxKirim::where('event_type', 'PesananWhatsAppMasuk')->latest('id')->firstOrFail();
+
+        $hasil = app(KonsumenPesananWhatsApp::class)->prosesEventPesanan($outbox->payload);
+
+        $this->assertSame('dilewati', $hasil['hasil']);
+        $this->assertSame('dibatalkan', $hasil['status_pesanan']);
+        $this->assertSame(20, $barang->fresh()->stok);
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorWa,
+            'status' => 'dibatalkan',
+        ]);
+    }
+
+    public function test_worker_whatsapp_membatalkan_pesanan_pending_jika_stok_tidak_mencukupi(): void
+    {
+        $barang = Barang::create([
+            'sku' => 'BRS-PREM-5KG',
+            'nama_barang' => 'Beras Pandan Wangi 5kg',
+            'stok' => 5,
+            'harga_jual' => 75000,
+        ]);
+
+        $pesanRes = $this->postJson('/api/v1/wa/pesanan', [
+            'nomor_telepon' => '08123456789',
+            'nama_pelanggan' => 'Dewi',
+            'alamat_antar' => 'Jl. Asia Afrika 4',
+            'metode_bayar' => 'tunai',
+            'items' => [['sku' => 'BRS-PREM-5KG', 'qty' => 4]],
+        ])->assertStatus(202);
+        $nomorWa = $pesanRes->json('data.nomor_pesanan_wa');
+
+        $barang->update(['stok' => 2]);
+
+        $outbox = OutboxKirim::where('event_type', 'PesananWhatsAppMasuk')->latest('id')->firstOrFail();
+
+        $hasil = app(KonsumenPesananWhatsApp::class)->prosesEventPesanan($outbox->payload);
+
+        $this->assertSame('dibatalkan', $hasil['hasil']);
+        $this->assertSame('dibatalkan', $hasil['status_pesanan']);
+        $this->assertSame(2, $barang->fresh()->stok);
+        $this->assertDatabaseHas('pesanan_wa', [
+            'nomor_pesanan_wa' => $nomorWa,
+            'status' => 'dibatalkan',
+        ]);
     }
 }
