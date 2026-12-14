@@ -209,7 +209,11 @@ async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false, katego
         : '';
 
     const contohItem = barangList.find(b => Number(b.stok) > 0) || allBarang.find(b => Number(b.stok) > 0) || allBarang[0];
+    const contohItem2 = barangList.find(b => b.sku !== contohItem?.sku && Number(b.stok) > 0)
+        || allBarang.find(b => b.sku !== contohItem?.sku && Number(b.stok) > 0)
+        || allBarang.find(b => b.sku !== contohItem?.sku);
     const contohSku = contohItem?.sku || 'BRS-PREM-5KG';
+    const contohSku2 = contohItem2?.sku || 'MNY-GRG-2L';
 
     let balasan = isWelcome
         ? `👋 *Halo Kak ${pushName}, selamat datang di Warung Ibu Beti!*\n` +
@@ -253,10 +257,13 @@ async function buildMenuMessage(pushName, isFromAdmin, isWelcome = false, katego
     }
 
     balasan += `\n🛒 *Format Pemesanan Pembeli:*\n` +
-        `*PESAN#Nama Anda#Alamat Lengkap#Kode SKU#Jumlah*\n\n` +
-        `_Contoh siap salin:_\n` +
-        `*PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku}#1*\n\n` +
-        `_Mau lebih mudah? Ketik *pesan* atau *menu pesan* untuk mendapat template formulir siap salin._`;
+        `• *1 barang:* \`PESAN#Nama#Alamat#Kode SKU#Jumlah\`\n` +
+        `• *Lebih dari 1 barang (pakai koma):* \`PESAN#Nama#Alamat#SKU1,SKU2#Qty1,Qty2\`\n\n` +
+        `_Contoh siap salin (1 barang):_\n` +
+        `*PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku}#1*\n` +
+        `_Contoh siap salin (banyak barang):_\n` +
+        `*PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku},${contohSku2}#2,1*\n\n` +
+        `_Mau lebih mudah? Ketik *pesan* atau *menu pesan* untuk mendapat 2 versi template formulir siap salin._`;
 
     if (isFromAdmin) {
         balasan += `\n\n⚙️ *MENU KHUSUS ADMIN TOKO:*
@@ -273,17 +280,20 @@ _(Semua perintah & SKU bebas huruf besar/kecil, pesan TOLAK di chat pelanggan ot
 }
 
 /**
- * Membangun pesan panduan pemesanan dan template formulir terpisah yang mudah disalin pelanggan.
+ * Membangun pesan panduan pemesanan dan 2 versi template formulir terpisah (1 barang & multi-barang) yang mudah disalin pelanggan.
  */
 async function buildOrderTemplateMessages(pushName) {
     const allBarang = await fetchAllBarang();
     const tersedia = allBarang.filter(b => Number(b.stok) > 0);
     const tampilList = tersedia.length > 0 ? tersedia : allBarang;
-    const contohItem = tampilList[0];
-    const contohSku = contohItem?.sku || 'BRS-PREM-5KG';
+    const contohItem1 = tampilList[0];
+    const contohItem2 = tampilList.find(b => b.sku !== contohItem1?.sku)
+        || allBarang.find(b => b.sku !== contohItem1?.sku);
+    const contohSku1 = contohItem1?.sku || 'BRS-PREM-5KG';
+    const contohSku2 = contohItem2?.sku || 'MNY-GRG-2L';
 
     let guideText = `📝 *MENU PEMESANAN WARUNG IBU BETI*\n` +
-        `Salin pesan *FORM PESANAN* di bawah pesan ini, isi datanya, lalu kirim kembali ke chat ini.\n\n`;
+        `Tersedia *2 versi template* di bawah pesan ini (untuk *1 barang* dan *lebih dari 1 barang*). Salin salah satu, isi datanya, lalu kirim kembali ke chat ini.\n\n`;
 
     if (tampilList.length > 0) {
         guideText += `🏷️ *Daftar Kode SKU Tersedia:*\n`;
@@ -293,26 +303,118 @@ async function buildOrderTemplateMessages(pushName) {
         guideText += `\n`;
     }
 
-    guideText += `💡 *Contoh Pengisian:*\n` +
+    guideText += `💡 *Contoh 1 - Pesan 1 Barang:*\n` +
         `*FORM PESANAN WARUNG IBU BETI*\n` +
         `Nama: ${pushName}\n` +
         `Alamat: Jl. Mawar No. 14 Bandung\n` +
-        `SKU: ${contohSku}\n` +
-        `Jumlah: 2\n\n` +
-        `⚡ _Atau kirim 1 baris langsung:_ *PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku}#2*`;
+        `SKU: ${contohSku1}\n` +
+        `Jumlah: 2\n` +
+        `⚡ _Format 1 baris:_ *PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku1}#2*\n\n` +
+        `💡 *Contoh 2 - Pesan Lebih dari 1 Barang (pisahkan dengan koma):*\n` +
+        `*FORM PESANAN WARUNG IBU BETI (MULTI-BARANG)*\n` +
+        `Nama: ${pushName}\n` +
+        `Alamat: Jl. Mawar No. 14 Bandung\n` +
+        `SKU: ${contohSku1}, ${contohSku2}\n` +
+        `Jumlah: 2, 1\n` +
+        `⚡ _Format 1 baris:_ *PESAN#${pushName}#Jl. Mawar No. 14 Bandung#${contohSku1},${contohSku2}#2,1*\n\n` +
+        `👇 _Silakan salin salah satu template kosong di bawah ini:_`;
 
-    const copyableTemplate =
+    const copyableTemplateSingle =
 `*FORM PESANAN WARUNG IBU BETI*
 Nama: 
 Alamat: 
 SKU: 
 Jumlah: `;
 
-    return { guideText, copyableTemplate };
+    const copyableTemplateMulti =
+`*FORM PESANAN WARUNG IBU BETI (MULTI-BARANG)*
+Nama: 
+Alamat: 
+SKU: , 
+Jumlah: , `;
+
+    return { guideText, copyableTemplateSingle, copyableTemplateMulti };
 }
 
 /**
- * Mem-parsing pesanan baik dari format 1 baris (PESAN#Nama#Alamat#SKU#Qty)
+ * Mem-parsing daftar SKU dan jumlah yang dipisahkan koma menjadi array items tergabung.
+ */
+function parseItemsLists(skuRaw, qtyRaw) {
+    const skus = String(skuRaw || '')
+        .split(',')
+        .map(s => s.replace(/[`*]/g, '').trim().toUpperCase())
+        .filter(Boolean);
+    const qtys = String(qtyRaw || '')
+        .split(',')
+        .map(q => q.replace(/[`*]/g, '').trim())
+        .filter(Boolean);
+
+    const missingSku = skus.length === 0;
+    const missingQty = qtys.length === 0;
+
+    if (missingSku || missingQty) {
+        return {
+            items: [],
+            missingSku,
+            missingQty,
+            mismatchCount: false,
+            skuCount: skus.length,
+            qtyCount: qtys.length,
+            invalidQty: false,
+        };
+    }
+
+    if (skus.length !== qtys.length) {
+        return {
+            items: [],
+            missingSku: false,
+            missingQty: false,
+            mismatchCount: true,
+            skuCount: skus.length,
+            qtyCount: qtys.length,
+            invalidQty: false,
+        };
+    }
+
+    const parsedItems = [];
+    for (let i = 0; i < skus.length; i += 1) {
+        const qtyMatch = qtys[i].match(/^(\d+)(?:\s+[a-zA-Z]+)?$/);
+        const qty = qtyMatch ? Number.parseInt(qtyMatch[1], 10) : NaN;
+        if (Number.isNaN(qty) || qty <= 0) {
+            return {
+                items: [],
+                missingSku: false,
+                missingQty: false,
+                mismatchCount: false,
+                skuCount: skus.length,
+                qtyCount: qtys.length,
+                invalidQty: true,
+            };
+        }
+        parsedItems.push({ sku: skus[i], qty });
+    }
+
+    // Gabungkan SKU duplikat agar jumlahnya dijumlahkan rapi
+    const mergedMap = new Map();
+    for (const item of parsedItems) {
+        mergedMap.set(item.sku, (mergedMap.get(item.sku) || 0) + item.qty);
+    }
+    const items = [...mergedMap.entries()].map(([sku, qty]) => ({ sku, qty }));
+
+    return {
+        items,
+        missingSku: false,
+        missingQty: false,
+        mismatchCount: false,
+        skuCount: skus.length,
+        qtyCount: qtys.length,
+        invalidQty: false,
+    };
+}
+
+/**
+ * Mem-parsing pesanan (1 barang maupun multi-barang dipisahkan koma)
+ * baik dari format 1 baris (PESAN#Nama#Alamat#SKU1,SKU2#Qty1,Qty2)
  * maupun dari template formulir multi-baris (Nama:, Alamat:, SKU:, Jumlah:).
  */
 function parseOrderInput(text) {
@@ -323,25 +425,32 @@ function parseOrderInput(text) {
         const parts = trimmed.split('#').map(p => p.trim());
         const nama = parts[1] || '';
         const alamat = parts[2] || '';
-        const sku = (parts[3] || '').replace(/[`*]/g, '').trim().toUpperCase();
+        const skuRaw = parts[3] || '';
         const qtyRaw = parts[4] || '';
+        const parsedLists = parseItemsLists(skuRaw, qtyRaw);
 
         const missingFields = [];
         if (!nama) missingFields.push('Nama');
         if (!alamat) missingFields.push('Alamat');
-        if (!sku) missingFields.push('SKU');
-        if (!qtyRaw) missingFields.push('Jumlah');
+        if (parsedLists.missingSku) missingFields.push('SKU');
+        if (parsedLists.missingQty) missingFields.push('Jumlah');
 
-        if (missingFields.length > 0) {
-            return { valid: false, format: 'hash', nama, alamat, sku, qty: 0, missingFields, invalidQty: false };
-        }
+        const valid = missingFields.length === 0 && !parsedLists.mismatchCount && !parsedLists.invalidQty;
 
-        const qty = /^\d+$/.test(qtyRaw) ? Number.parseInt(qtyRaw, 10) : NaN;
-        if (Number.isNaN(qty) || qty <= 0) {
-            return { valid: false, format: 'hash', nama, alamat, sku, qty: 0, missingFields: [], invalidQty: true };
-        }
-
-        return { valid: true, format: 'hash', nama, alamat, sku, qty, missingFields: [], invalidQty: false };
+        return {
+            valid,
+            format: 'hash',
+            nama,
+            alamat,
+            items: valid ? parsedLists.items : [],
+            sku: parsedLists.items[0]?.sku || skuRaw.replace(/[`*]/g, '').trim().toUpperCase(),
+            qty: parsedLists.items[0]?.qty || 0,
+            missingFields,
+            mismatchCount: parsedLists.mismatchCount,
+            skuCount: parsedLists.skuCount,
+            qtyCount: parsedLists.qtyCount,
+            invalidQty: parsedLists.invalidQty,
+        };
     }
 
     const lines = trimmed.split(/\r?\n/);
@@ -375,26 +484,32 @@ function parseOrderInput(text) {
     const cleanVal = (v) => (!v || v === '-' ? '' : v);
     const nama = cleanVal(fields.nama);
     const alamat = cleanVal(fields.alamat);
-    const sku = cleanVal(fields.sku);
+    const skuRaw = cleanVal(fields.sku);
     const qtyRaw = cleanVal(fields.jumlah);
+    const parsedLists = parseItemsLists(skuRaw, qtyRaw);
 
     const missingFields = [];
     if (!nama) missingFields.push('Nama');
     if (!alamat) missingFields.push('Alamat');
-    if (!sku) missingFields.push('SKU');
-    if (!qtyRaw) missingFields.push('Jumlah');
+    if (parsedLists.missingSku) missingFields.push('SKU');
+    if (parsedLists.missingQty) missingFields.push('Jumlah');
 
-    if (missingFields.length > 0) {
-        return { valid: false, format: 'form', nama, alamat, sku, qty: 0, missingFields, invalidQty: false };
-    }
+    const valid = missingFields.length === 0 && !parsedLists.mismatchCount && !parsedLists.invalidQty;
 
-    const qtyMatch = qtyRaw.match(/^(\d+)(?:\s+[a-zA-Z]+)?$/);
-    const qty = qtyMatch ? Number.parseInt(qtyMatch[1], 10) : NaN;
-    if (Number.isNaN(qty) || qty <= 0) {
-        return { valid: false, format: 'form', nama, alamat, sku, qty: 0, missingFields: [], invalidQty: true };
-    }
-
-    return { valid: true, format: 'form', nama, alamat, sku, qty, missingFields: [], invalidQty: false };
+    return {
+        valid,
+        format: 'form',
+        nama,
+        alamat,
+        items: valid ? parsedLists.items : [],
+        sku: parsedLists.items[0]?.sku || skuRaw,
+        qty: parsedLists.items[0]?.qty || 0,
+        missingFields,
+        mismatchCount: parsedLists.mismatchCount,
+        skuCount: parsedLists.skuCount,
+        qtyCount: parsedLists.qtyCount,
+        invalidQty: parsedLists.invalidQty,
+    };
 }
 
 /**
@@ -484,7 +599,7 @@ function isSkuNotFoundError(err) {
         return true;
     }
     if (status === 422 && data.title !== 'Stok Tidak Mencukupi' && data.stok_tersedia === undefined) {
-        if (data.errors && (data.errors['items.0.sku'] || data.errors.sku)) {
+        if (data.errors && Object.keys(data.errors).some(k => /^items\.\d+\.sku$/.test(k) || k === 'sku')) {
             return true;
         }
         const msg = String(data.message || data.detail || '').toLowerCase();
@@ -493,6 +608,34 @@ function isSkuNotFoundError(err) {
         }
     }
     return false;
+}
+
+/**
+ * Mengambil kode SKU yang bermasalah dari error validasi items.<idx>.sku.
+ */
+function extractInvalidSkus(err, items) {
+    const errors = err?.response?.data?.errors;
+    if (errors && Array.isArray(items)) {
+        const badSkus = [];
+        for (const key of Object.keys(errors)) {
+            const match = key.match(/^items\.(\d+)\.sku$/);
+            if (match) {
+                const idx = Number.parseInt(match[1], 10);
+                if (items[idx]?.sku) {
+                    badSkus.push(items[idx].sku);
+                }
+            }
+        }
+        if (badSkus.length > 0) {
+            return [...new Set(badSkus)].join(', ');
+        }
+    }
+
+    if (Array.isArray(items) && items.length > 0) {
+        return items.map(it => it.sku).join(', ');
+    }
+
+    return '-';
 }
 
 /**
@@ -771,7 +914,7 @@ async function connectToWhatsApp() {
             console.log('2. TRANSAKSI OFFLINE (Khusus Chat Admin ke Diri Sendiri):');
             console.log('   Ketik: offline#brs-prem-5kg#1 (Stok toko & web langsung terpotong)');
             console.log('3. PEMESANAN ONLINE (Pelanggan Chat ke Bot):');
-            console.log('   Ketik: pesan  (template)  atau  pesan#Nama Pelanggan#Alamat#BRS-PREM-5KG#2');
+            console.log('   Ketik: pesan  (2 template)  |  pesan#Nama#Alamat#BRS-PREM-5KG#2  |  pesan#Nama#Alamat#BRS-PREM-5KG,MNY-GRG-2L#2,1');
             console.log('4. KONFIRMASI / TOLAK / KELOLA ADMIN:');
             console.log('   ya | tolak (auto-hide & kirim alasan) | tolak#Alasan | restock#SKU#Qty | kurangi#SKU#Qty#Alasan\n');
         }
@@ -855,21 +998,29 @@ async function connectToWhatsApp() {
                     welcomedUsers.set(from, Date.now());
                 }
                 try {
-                    const { guideText, copyableTemplate } = await buildOrderTemplateMessages(pushName);
+                    const { guideText, copyableTemplateSingle, copyableTemplateMulti } = await buildOrderTemplateMessages(pushName);
                     await sock.sendMessage(from, { text: guideText }, { quoted: msg });
-                    await sock.sendMessage(from, { text: copyableTemplate });
+                    await sock.sendMessage(from, { text: copyableTemplateSingle });
+                    await sock.sendMessage(from, { text: copyableTemplateMulti });
                 } catch (err) {
                     console.error('   ❌ Gagal mengirim template pemesanan:', err.response?.data || err.message);
-                    const fallbackTemplate =
+                    const fallbackSingle =
 `*FORM PESANAN WARUNG IBU BETI*
 Nama: 
 Alamat: 
 SKU: 
 Jumlah: `;
+                    const fallbackMulti =
+`*FORM PESANAN WARUNG IBU BETI (MULTI-BARANG)*
+Nama: 
+Alamat: 
+SKU: , 
+Jumlah: , `;
                     await sock.sendMessage(from, {
-                        text: `📝 *MENU PEMESANAN*\nSalin template di bawah ini, isi, lalu kirim kembali (ketik *menu* untuk lihat daftar kode SKU).`,
+                        text: `📝 *MENU PEMESANAN*\nSalin salah satu template di bawah ini (1 barang atau multi-barang pakai koma), isi, lalu kirim kembali (ketik *menu* untuk lihat daftar kode SKU).`,
                     }, { quoted: msg });
-                    await sock.sendMessage(from, { text: fallbackTemplate });
+                    await sock.sendMessage(from, { text: fallbackSingle });
+                    await sock.sendMessage(from, { text: fallbackMulti });
                 }
                 continue;
             }
@@ -1407,18 +1558,31 @@ Alamat: ${parsedOrder.alamat || 'Jl. Melati No. 5'}
 SKU: ${parsedOrder.sku || 'BRS-PREM-5KG'}
 Jumlah: ${parsedOrder.qty > 0 ? parsedOrder.qty : 1}
 
-Atau format 1 baris:
-*PESAN#Nama#Alamat#Kode SKU#Jumlah*
+Atau lebih dari 1 barang (pakai koma):
+*PESAN#${parsedOrder.nama || pushName}#${parsedOrder.alamat || 'Jl. Melati No. 5'}#BRS-PREM-5KG,MNY-GRG-2L#2,1*
 
-_(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk melihat kode SKU)_`;
+_(Ketik *pesan* untuk mengambil 2 template kosong siap salin, atau *menu* untuk melihat kode SKU)_`;
                         await sock.sendMessage(from, { text: errorMsg }, { quoted: msg });
+                    } else if (parsedOrder.mismatchCount) {
+                        const mismatchMsg =
+`⚠️ *Jumlah Kode SKU dan Jumlah Barang Tidak Cocok!*
+Anda mengisi *${parsedOrder.skuCount} kode SKU*, tetapi mengisi *${parsedOrder.qtyCount} angka jumlah*.
+
+Pastikan jumlahnya berpasangan sesuai urutan dan dipisahkan koma:
+*Contoh Form:*
+SKU: BRS-PREM-5KG, MNY-GRG-2L
+Jumlah: 2, 1
+
+*Contoh 1 baris:*
+*PESAN#${parsedOrder.nama}#${parsedOrder.alamat}#BRS-PREM-5KG,MNY-GRG-2L#2,1*`;
+                        await sock.sendMessage(from, { text: mismatchMsg }, { quoted: msg });
                     } else if (parsedOrder.invalidQty) {
-                        await sock.sendMessage(from, { text: '⚠️ Jumlah pesanan (qty) harus berupa angka positif!' }, { quoted: msg });
+                        await sock.sendMessage(from, { text: '⚠️ Jumlah pesanan (qty) harus berupa angka positif (misal: `2` atau `2, 1` jika lebih dari 1 barang)!' }, { quoted: msg });
                     }
                     continue;
                 }
 
-                const { nama, alamat, sku, qty } = parsedOrder;
+                const { nama, alamat, items } = parsedOrder;
 
                 console.log(`   ⏳ Meneruskan pesanan awal ke API (${API_BASE_URL}/wa/pesanan)...`);
                 let resData = null;
@@ -1432,9 +1596,7 @@ _(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk me
                         nama_pelanggan: nama,
                         alamat_antar: alamat,
                         metode_bayar: 'tunai',
-                        items: [
-                            { sku: sku, qty: qty }
-                        ]
+                        items,
                     };
 
                     const response = await axios.post(`${API_BASE_URL}/wa/pesanan`, payload, {
@@ -1450,6 +1612,15 @@ _(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk me
                     orderId = resData?.id || '';
                     totalNilai = resData?.total_nilai ? Number(resData.total_nilai).toLocaleString('id-ID') : '-';
 
+                    const responseItems = Array.isArray(resData?.items) && resData.items.length > 0
+                        ? resData.items
+                        : items;
+                    const daftarBarangLines = responseItems.map(it => {
+                        const labelBarang = it.nama_barang ? `${it.nama_barang} (\`${it.sku}\`)` : `\`${it.sku}\``;
+                        return `   • ${labelBarang} x *${it.qty}*`;
+                    }).join('\n');
+                    const ringkasanAdminBarang = responseItems.map(it => `${it.sku} (${it.qty})`).join(', ');
+
                     // 1. Kirim Respons ke Pembeli (Status: Menunggu Konfirmasi, Stok Belum Terpotong)
                     const pembeliMsg =
 `⏳ *PESANAN DITERIMA & MENUNGGU KONFIRMASI ADMIN*
@@ -1458,6 +1629,8 @@ _(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk me
 • No. Antrean : *#${orderId}* (${nomorPesanan})
 • Nama Pemesan: *${nama}*
 • Alamat Antar: *${alamat}*
+• Barang (${responseItems.length} item):
+${daftarBarangLines}
 • Total Tagihan: *Rp ${totalNilai}*
 • Metode Bayar : *Tunai saat terima barang (COD)*
 • Status       : *Menunggu Persetujuan Admin*
@@ -1465,7 +1638,7 @@ _(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk me
 ⚠️ _Catatan: Stok belum berkurang. Admin kami sedang memverifikasi pesanan Anda. Kami akan mengirim chat konfirmasi saat barang siap dikirim!_ 🙏`;
 
                     await sock.sendMessage(from, { text: pembeliMsg, mentions: isGroup ? [senderJid] : [] }, { quoted: msg });
-                    console.log(`   ✅ Pesanan #${orderId} (${nomorPesanan}) dicatat pending. Menunggu konfirmasi admin.`);
+                    console.log(`   ✅ Pesanan #${orderId} (${nomorPesanan}) dicatat pending (${responseItems.length} item). Menunggu konfirmasi admin.`);
 
                     // Catat asal chat pesanan untuk pengiriman notifikasi saat dikonfirmasi/ditolak
                     orderOrigins.set(nomorPesanan, { nomorPesanan, from, senderJid, pushName, isGroup });
@@ -1475,7 +1648,8 @@ _(Ketik *pesan* untuk mengambil template kosong siap salin, atau *menu* untuk me
 
                     const errData = err.response?.data || {};
                     if (isSkuNotFoundError(err)) {
-                        const skuErrMsg = await buildSkuNotFoundMessage(sku);
+                        const wrongSkus = extractInvalidSkus(err, items);
+                        const skuErrMsg = await buildSkuNotFoundMessage(wrongSkus);
                         await sock.sendMessage(from, { text: skuErrMsg }, { quoted: msg });
                     } else if (err.response?.status === 422 && (errData.title === 'Stok Tidak Mencukupi' || errData.stok_tersedia !== undefined)) {
                         const sisaStok = errData.stok_tersedia !== undefined ? errData.stok_tersedia : 0;
@@ -1502,6 +1676,11 @@ Ketik *menu* atau *stok* untuk melihat kode SKU barang yang benar.`;
 
                 // 2. Kirim Notifikasi Tiket Persetujuan ke Chat Pribadi Admin (terpisah agar gagal kirim notif tidak membatalkan respons sukses pembeli)
                 if (adminJid || adminLid) {
+                    const responseItemsAdmin = Array.isArray(resData?.items) && resData.items.length > 0
+                        ? resData.items
+                        : items;
+                    const barangAdminLine = responseItemsAdmin.map(it => `${it.sku} (${it.qty})`).join(', ');
+
                     const adminAlertMsg =
 `🔔 *ADA PESANAN ONLINE BARU!*
 
@@ -1509,7 +1688,7 @@ Ketik *menu* atau *stok* untuk melihat kode SKU barang yang benar.`;
 • Antrean: *#${orderId}* (${nomorPesanan})
 • Pembeli: *${nama}* (${senderInfo.displayContact})
 • Alamat : *${alamat}*
-• Barang : *${sku}* (${qty} unit)
+• Barang : *${barangAdminLine}*
 • Total  : *Rp ${totalNilai} (COD)*
 
 ⚠️ _Stok online BELUM terpotong sampai Anda setujui._
@@ -1560,9 +1739,9 @@ Atau ketik: *TOLAK#${nomorPesanan}* (untuk membatalkan)`;
 `👋 *Halo Kak ${pushName}, selamat datang di Warung Ibu Beti!*
 Ketik salah satu perintah berikut:
 • *menu* -> Lihat katalog & harga barang
-• *pesan* -> Ambil template formulir pemesanan siap salin
+• *pesan* -> Ambil 2 template formulir pemesanan (1 barang & multi-barang)
 • *stok* -> Cek sisa stok sembako
-• *PESAN#Nama#Alamat#Kode SKU#Jumlah* -> Pesan barang`
+• *PESAN#Nama#Alamat#SKU#Qty* atau pakai koma *SKU1,SKU2#Qty1,Qty2*`
                         }, { quoted: msg });
                     }
                 } else {
@@ -1571,10 +1750,10 @@ Ketik salah satu perintah berikut:
 `Maaf Kak *${pushName}*, pesan belum dikenali sebagai perintah.
 Silakan ketik:
 • *menu* -> Lihat daftar barang & kode SKU
-• *pesan* -> Ambil template formulir pemesanan siap salin
+• *pesan* -> Ambil 2 template formulir pemesanan siap salin
 • *kategori* -> Lihat daftar kategori barang
 • *stok* -> Cek sisa stok terbaru
-• *PESAN#Nama#Alamat#Kode SKU#Jumlah* -> Kirim pesanan`
+• *PESAN#Nama#Alamat#SKU#Qty* (atau pakai koma *SKU1,SKU2#Qty1,Qty2*)`
                     }, { quoted: msg });
                 }
             }
@@ -1585,12 +1764,20 @@ Silakan ketik:
 }
 
 // Login ke Backend API lebih dulu (tidak fatal bila backend baru menyala, akan otomatis coba ulang saat chat masuk)
-loginApi()
-    .catch((err) => {
-        console.warn(`⚠️ Login awal API gagal (${err.message}). Bot akan otomatis login ulang saat pesan pertama masuk.`);
-    })
-    .finally(() => {
-        connectToWhatsApp().catch((err) => {
-            console.error('Fatal Error saat memulai Baileys:', err);
+if (require.main === module) {
+    loginApi()
+        .catch((err) => {
+            console.warn(`⚠️ Login awal API gagal (${err.message}). Bot akan otomatis login ulang saat pesan pertama masuk.`);
+        })
+        .finally(() => {
+            connectToWhatsApp().catch((err) => {
+                console.error('Fatal Error saat memulai Baileys:', err);
+            });
         });
-    });
+}
+
+module.exports = {
+    parseOrderInput,
+    isSkuNotFoundError,
+    extractInvalidSkus,
+};
