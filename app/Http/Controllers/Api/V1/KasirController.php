@@ -20,7 +20,8 @@ class KasirController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = $this->queryBukuTransaksi($request);
+        $filters = $this->validasiFilterBuku($request);
+        $query = $this->queryBukuTransaksi($filters);
         $totalOmzet = (int) (clone $query)->sum('total_belanja');
         $transaksi = $this->urutkanBukuTransaksi($query)->with(['items', 'pembayaran'])->paginate(15)->withQueryString();
 
@@ -33,20 +34,37 @@ class KasirController extends Controller
 
     public function ekspor(Request $request, EksporBukuTransaksiAction $action): StreamedResponse
     {
-        $query = $this->urutkanBukuTransaksi($this->queryBukuTransaksi($request))
+        $filters = $this->validasiFilterBuku($request);
+        $query = $this->urutkanBukuTransaksi($this->queryBukuTransaksi($filters))
             ->select(['nomor_transaksi', 'tanggal_transaksi', 'kasir_nama', 'total_belanja', 'metode_bayar', 'status_bayar']);
 
+        $periode = 'Semua Periode';
+        if (isset($filters['tanggal_awal'], $filters['tanggal_akhir'])) {
+            $periode = $this->formatTanggalIndonesia($filters['tanggal_awal'])
+                .' - '
+                .$this->formatTanggalIndonesia($filters['tanggal_akhir']);
+        } elseif (! empty($filters['tanggal'])) {
+            $periode = $this->formatTanggalIndonesia($filters['tanggal']);
+        }
+
+        $meta = [
+            'periode' => $periode,
+            'metode_bayar' => ! empty($filters['metode_bayar']) ? strtoupper($filters['metode_bayar']) : 'Semua Metode',
+            'pencarian' => ! empty($filters['q']) ? $filters['q'] : null,
+            'dicetak_pada' => CarbonImmutable::now(self::ZONA_WAKTU_BUKU)->format('d/m/Y H:i').' WIB',
+        ];
+
         return response()->streamDownload(
-            fn () => $action->execute($query->cursor(), self::ZONA_WAKTU_BUKU),
+            fn () => $action->execute($query->cursor(), self::ZONA_WAKTU_BUKU, $meta),
             'buku-transaksi.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }
 
-    /** @return Builder<TransaksiKasir> */
-    private function queryBukuTransaksi(Request $request): Builder
+    /** @return array{q?: ?string, metode_bayar?: ?string, tanggal?: ?string, tanggal_awal?: ?string, tanggal_akhir?: ?string} */
+    private function validasiFilterBuku(Request $request): array
     {
-        $filters = $request->validate([
+        return $request->validate([
             'q' => ['nullable', 'string'],
             'metode_bayar' => ['nullable', 'string'],
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
@@ -57,7 +75,14 @@ class KasirController extends Controller
             'tanggal_akhir.required_with' => 'Isi tanggal akhir periode.',
             'tanggal_akhir.after_or_equal' => 'Tanggal akhir harus sama dengan atau setelah tanggal awal.',
         ]);
+    }
 
+    /**
+     * @param  array{q?: ?string, metode_bayar?: ?string, tanggal?: ?string, tanggal_awal?: ?string, tanggal_akhir?: ?string}  $filters
+     * @return Builder<TransaksiKasir>
+     */
+    private function queryBukuTransaksi(array $filters): Builder
+    {
         $query = TransaksiKasir::query();
         if ($search = $filters['q'] ?? null) {
             $query->where(function (Builder $query) use ($search): void {
@@ -80,6 +105,27 @@ class KasirController extends Controller
         }
 
         return $query;
+    }
+
+    private function formatTanggalIndonesia(string $tanggal): string
+    {
+        $bulan = [
+            1 => 'Jan',
+            2 => 'Feb',
+            3 => 'Mar',
+            4 => 'Apr',
+            5 => 'Mei',
+            6 => 'Jun',
+            7 => 'Jul',
+            8 => 'Agu',
+            9 => 'Sep',
+            10 => 'Okt',
+            11 => 'Nov',
+            12 => 'Des',
+        ];
+        $dt = CarbonImmutable::parse($tanggal, self::ZONA_WAKTU_BUKU);
+
+        return sprintf('%02d %s %04d', $dt->day, $bulan[$dt->month], $dt->year);
     }
 
     /**
