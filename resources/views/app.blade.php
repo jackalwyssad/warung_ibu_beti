@@ -2270,6 +2270,6 @@
             }
         }, 8000);
     </script>
-    <script src="{{ asset('pengadaan.js') }}" defer></script>
+    <script src="{{ asset('pengadaan.js') }}?v={{ filemtime(public_path('pengadaan.js')) }}" defer></script>
 </body>
 </html>

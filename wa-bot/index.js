@@ -160,13 +160,11 @@ async function fetchAllBarang() {
  */
 async function fetchAllKategori() {
     try {
-        const res = await apiRequest({
-            method: 'get',
-            url: '/kategori',
-        });
+        const res = await apiRequest('get', '/kategori');
 
         return Array.isArray(res.data?.data) ? res.data.data : [];
-    } catch {
+    } catch (err) {
+        console.warn('   ⚠️ Gagal memuat daftar kategori:', err?.response?.data || err?.message || err);
         return [];
     }
 }

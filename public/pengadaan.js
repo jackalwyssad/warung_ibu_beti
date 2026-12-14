@@ -6,6 +6,7 @@
     const supplierForm = get('pengadaanSupplierForm');
     const createForm = get('pengadaanCreateForm');
     const receiveForm = get('pengadaanReceiveForm');
+    const payForm = get('pengadaanPayForm');
     const itemRows = get('pengadaanItems');
     const statusLabels = {
         draft: 'Draft',
@@ -18,6 +19,7 @@
 
     let orders = [];
     let order = null;
+    let currentInvoice = null;
     let page = 1;
     let lastPage = 1;
     let lastSupplierId = null;
@@ -116,6 +118,7 @@
         const current = ++detailRequest;
         const token = appState.token;
         order = null;
+        currentInvoice = null;
         detail.innerHTML = '<p class="text-sm text-slate-600">Memuat rincian pesanan…</p>';
         try {
             const response = await request('/pesanan/' + id);
@@ -155,7 +158,11 @@
             <dl class="my-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs sm:grid-cols-3">
                 <div><dt class="text-[11px] font-bold uppercase text-slate-500">Total PO</dt><dd class="mt-1 font-display text-sm font-bold text-slate-900 num-tabular">${formatCurrency(po.total_nilai)}</dd></div>
                 <div><dt class="text-[11px] font-bold uppercase text-slate-500">Pembayaran</dt><dd class="mt-1 text-sm font-bold capitalize text-slate-900">${escapeHtml(po.metode_bayar)}</dd></div>
-                <div><dt class="text-[11px] font-bold uppercase text-slate-500">Sisa utang PO</dt><dd id="pengadaanDebt" class="mt-1 font-display text-sm font-bold text-slate-900 num-tabular">${po.metode_bayar === 'tempo' ? 'Memuat…' : '—'}</dd></div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase text-slate-500">Sisa utang PO</dt>
+                    <dd id="pengadaanDebt" class="mt-1 font-display text-sm font-bold text-slate-900 num-tabular">${po.metode_bayar === 'tempo' ? 'Memuat…' : '—'}</dd>
+                    <span id="pengadaanDebtMeta" class="mt-0.5 block text-[11px] text-slate-500"></span>
+                </div>
             </dl>
             <div class="overflow-x-auto rounded-xl border border-slate-200">
                 <table class="w-full text-left text-xs">
@@ -175,7 +182,10 @@
                     </tbody>
                 </table>
             </div>
-            <div class="my-4 flex justify-end">${action}</div>
+            <div class="my-4 flex flex-wrap justify-end gap-2">
+                <button type="button" id="pengadaanPayBtn" data-po-open="pay" class="hidden rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-900 transition-colors">Bayar Utang</button>
+                ${action}
+            </div>
             <section class="border-t border-slate-200 pt-3.5" aria-labelledby="pengadaanHistoryTitle">
                 <h4 id="pengadaanHistoryTitle" class="font-display text-xs font-bold uppercase tracking-wider text-slate-700">Riwayat Penerimaan</h4>
                 <div id="pengadaanHistory" class="mt-2.5 space-y-2 text-xs text-slate-600">Memuat…</div>
@@ -205,13 +215,32 @@
         }
         if (po.metode_bayar !== 'tempo') return;
         const debt = get('pengadaanDebt');
+        const debtMeta = get('pengadaanDebtMeta');
+        const payBtn = get('pengadaanPayBtn');
         if (invoices.status === 'fulfilled') {
-            const invoice = invoices.value.find((row) => row.nomor_faktur === 'INV-' + po.nomor_po);
-            debt.textContent = invoice ? formatCurrency(invoice.sisa_hutang) : 'Belum tercatat';
-            if (invoice) debt.title = invoice.nomor_faktur;
+            const invoice = invoices.value.find((row) => row.nomor_faktur === 'INV-' + po.nomor_po) ?? null;
+            currentInvoice = invoice;
+            if (!invoice) {
+                debt.textContent = 'Belum tercatat';
+                if (debtMeta) debtMeta.textContent = 'Muncul setelah barang diterima';
+                if (payBtn) payBtn.classList.add('hidden');
+            } else if (invoice.status === 'lunas' || Number(invoice.sisa_hutang) <= 0) {
+                debt.textContent = formatCurrency(0) + ' (Lunas)';
+                debt.classList.remove('text-slate-900');
+                debt.classList.add('text-emerald-700');
+                if (debtMeta) debtMeta.textContent = invoice.nomor_faktur + ' · Lunas';
+                if (payBtn) payBtn.classList.add('hidden');
+            } else {
+                debt.textContent = formatCurrency(invoice.sisa_hutang);
+                if (debtMeta) debtMeta.textContent = invoice.nomor_faktur + ' · Jatuh tempo ' + (invoice.jatuh_tempo || '-');
+                if (payBtn) payBtn.classList.remove('hidden');
+            }
         } else {
+            currentInvoice = null;
             debt.textContent = 'Gagal dimuat';
             debt.title = invoices.reason.message;
+            if (debtMeta) debtMeta.textContent = '';
+            if (payBtn) payBtn.classList.add('hidden');
         }
     }
 
@@ -255,7 +284,7 @@
             catalog = products;
             get('pengadaanCatalog').replaceChildren(...products.map((item) => new Option(item.nama_barang, item.sku)));
             supplier.replaceChildren(new Option('Pilih pemasok', ''), ...suppliers.map((item) =>
-                new Option(item.nama + ' · ' + item.kode_supplier, item.id)));
+                new Option(`${item.nama} · ${item.kode_supplier} (Sisa limit: ${formatCurrency(item.sisa_kredit ?? 0)})`, item.id)));
             if (suppliers.some((item) => item.id === lastSupplierId)) supplier.value = lastSupplierId;
             if (suppliers.length === 0) error.textContent = 'Tambahkan pemasok terlebih dahulu.';
             submit.disabled = suppliers.length === 0;
@@ -281,6 +310,26 @@
         }).join('');
     }
 
+    function openPay() {
+        if (!currentInvoice || Number(currentInvoice.sisa_hutang) <= 0 || !payForm) return;
+        openDialog(payForm);
+        const sisa = Number(currentInvoice.sisa_hutang);
+        const total = Number(currentInvoice.jumlah_hutang ?? sisa);
+        const dibayar = Number(currentInvoice.jumlah_dibayar ?? 0);
+        const info = get('pengadaanPayInfo');
+        if (info) {
+            info.innerHTML = `
+                <div><dt class="text-[10px] font-bold uppercase text-slate-500">Nomor Faktur</dt><dd class="mt-0.5 font-mono font-bold text-slate-900">${escapeHtml(currentInvoice.nomor_faktur)}</dd></div>
+                <div><dt class="text-[10px] font-bold uppercase text-slate-500">Jatuh Tempo</dt><dd class="mt-0.5 font-semibold text-slate-800">${escapeHtml(currentInvoice.jatuh_tempo || '-')}</dd></div>
+                <div><dt class="text-[10px] font-bold uppercase text-slate-500">Total Utang</dt><dd class="mt-0.5 font-semibold text-slate-800 num-tabular">${formatCurrency(total)}</dd></div>
+                <div><dt class="text-[10px] font-bold uppercase text-slate-500">Sudah Dibayar</dt><dd class="mt-0.5 font-semibold text-emerald-700 num-tabular">${formatCurrency(dibayar)}</dd></div>
+                <div class="col-span-2 border-t border-slate-200 pt-2"><dt class="text-[10px] font-bold uppercase text-slate-500">Sisa Utang Saat Ini</dt><dd class="mt-0.5 font-display text-sm font-bold text-amber-800 num-tabular">${formatCurrency(sisa)}</dd></div>
+            `;
+        }
+        payForm.elements.jumlah_bayar.max = String(sisa);
+        payForm.elements.jumlah_bayar.value = String(sisa);
+    }
+
     async function submitForm(event, task) {
         event.preventDefault();
         const form = event.currentTarget;
@@ -304,6 +353,13 @@
         if (button.dataset.poOpen === 'supplier') openDialog(supplierForm);
         if (button.dataset.poOpen === 'create') openCreate();
         if (button.dataset.poOpen === 'receive') openReceive();
+        if (button.dataset.poOpen === 'pay') openPay();
+        if (button.dataset.poPayPreset && currentInvoice && payForm) {
+            const sisa = Number(currentInvoice.sisa_hutang);
+            payForm.elements.jumlah_bayar.value = button.dataset.poPayPreset === 'half'
+                ? String(Math.max(1, Math.floor(sisa / 2)))
+                : String(sisa);
+        }
         if (button.hasAttribute('data-po-close')) button.closest('dialog').close();
         if (button.dataset.poId) loadDetail(Number(button.dataset.poId));
         if (button.hasAttribute('data-po-remove')) {
@@ -376,6 +432,33 @@
         await load(page, id);
     }));
 
+    if (payForm) {
+        payForm.addEventListener('submit', (event) => submitForm(event, async (form, data) => {
+            if (!currentInvoice || Number(currentInvoice.sisa_hutang) <= 0) {
+                throw new Error('Tidak ada tagihan utang aktif untuk PO ini.');
+            }
+            const jumlahBayar = Number(data.jumlah_bayar);
+            const sisa = Number(currentInvoice.sisa_hutang);
+            if (!Number.isInteger(jumlahBayar) || jumlahBayar <= 0) {
+                throw new Error('Nominal pembayaran harus berupa angka bulat positif.');
+            }
+            if (jumlahBayar > sisa) {
+                throw new Error('Nominal pembayaran melebihi sisa utang (' + formatCurrency(sisa) + ').');
+            }
+            const poId = order?.id;
+            const response = await request('/hutang/' + currentInvoice.id + '/bayar', {
+                jumlah_bayar: jumlahBayar,
+            });
+            const updated = response.data;
+            form.closest('dialog').close();
+            const infoStatus = updated.status === 'lunas'
+                ? 'Faktur ' + updated.nomor_faktur + ' resmi LUNAS.'
+                : 'Pembayaran ' + formatCurrency(jumlahBayar) + ' tercatat. Sisa utang: ' + formatCurrency(updated.sisa_hutang) + '.';
+            message(infoStatus);
+            await load(page, poId);
+        }));
+    }
+
     window.pengadaan = {
         load,
         reset() {
@@ -383,11 +466,12 @@
             detailRequest++;
             orders = [];
             order = null;
+            currentInvoice = null;
             page = 1;
             lastPage = 1;
             catalog = [];
             lastSupplierId = null;
-            for (const form of [supplierForm, createForm, receiveForm]) form.closest('dialog').close();
+            for (const form of [supplierForm, createForm, receiveForm, payForm].filter(Boolean)) form.closest('dialog').close();
             message('');
             renderList();
             detail.textContent = 'Pilih pesanan untuk melihat rincian.';
